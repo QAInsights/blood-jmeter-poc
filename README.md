@@ -26,34 +26,42 @@ Standard Apache JMeter `.jmx` test plans stay the input, standard `.jtl` CSV sta
 - `RegexExtractor` (`$1$` capture group extraction via `pkg/regex`)
 - `ConstantThroughputTimer` (requests/min converted to target RPS via `pkg/ratelimit.AtomicLimiter`)
 
-## Benchmark Results (vs. Apache JMeter 5.6.3)
+## Benchmark Results (vs. k6 v2.4.0 & Apache JMeter 5.6.3)
 
-Measured on an 8-core Ubuntu 22.04 VM (x86_64, 31 GiB RAM, OpenJDK 17.0.21, Blood 0.0.19, Clang 18.1.8) against a 4-worker local Node.js keep-alive target server. All runs produced **0 errors** with `.jtl` logging enabled.
+Measured on an 8-core Ubuntu 22.04 VM (x86_64, 31 GiB RAM, Blood 0.0.19, Clang 18.1.8, k6 v2.4.0 / Go 1.26.11, Apache JMeter 5.6.3 / OpenJDK 17.0.21) against a 4-worker local Node.js keep-alive target server. All runs produced **0 errors**.
 
 ### Plain HTTP/1.1 (`127.0.0.1:18080`)
 
-| Scenario | Runner | Throughput | Wall time (incl. startup) | Peak RSS | CPU (user + sys) | JTL p50 / p95 / p99 / max |
+| Scenario | Runner | Throughput | Wall time (incl. startup) | Peak RSS | CPU (user + sys) | p50 / p95 / p99 / max |
 |---|---|---|---|---|---|---|
-| 50 VUs x 1,000 loops (50k) | **Blood POC (4 workers)** | **137,332 req/s** | **0.37 s** | **10.6 MB** | **0.85 s** | **0 / 1 / 3 / 10 ms** |
+| 50 VUs x 1,000 loops (50k) | **Blood POC (4 workers)** | **137,332 req/s** | **0.37 s** | **10.6 MB** | **0.85 s** | **0.20 / 1.34 / 4.15 / 10 ms** |
+| 50 VUs x 1,000 loops (50k) | k6 v2.4.0 (50 VUs) | 66,420 req/s | 0.85 s | 120 MB | 3.42 s | 0.31 / 2.45 / 4.39 / 19.8 ms |
 | 50 VUs x 1,000 loops (50k) | JMeter 5.6.3 (50 JVM threads) | 37,369 req/s | 3.44 s | 792 MB | 11.78 s | 1 / 3 / 6 / 45 ms |
-| 200 VUs x 1,000 loops (200k) | **Blood POC (4 workers)** | **235,248 req/s** | **0.89 s** | **29.6 MB** | **2.95 s** | **0 / 1 / 1 / 46 ms** |
+| 200 VUs x 1,000 loops (200k) | **Blood POC (4 workers)** | **235,248 req/s** | **0.89 s** | **29.6 MB** | **2.95 s** | **0.67 / 1.33 / 1.82 / 46 ms** |
+| 200 VUs x 1,000 loops (200k) | k6 v2.4.0 (200 VUs) | 82,641 req/s | 2.56 s | 185 MB | 13.84 s | 1.19 / 6.05 / 11.09 / 33.5 ms |
 | 200 VUs x 1,000 loops (200k) | JMeter 5.6.3 (200 JVM threads) | 77,310 req/s | 4.73 s | 821 MB | 18.34 s | 2 / 5 / 8 / 151 ms |
 
 ### HTTPS / TLS 1.3 (`localhost:18443`, custom CA verification)
 
-| Scenario | Runner | Throughput | Wall time (incl. startup) | Peak RSS | CPU (user + sys) | JTL p50 / p95 / p99 / max |
+| Scenario | Runner | Throughput | Wall time (incl. startup) | Peak RSS | CPU (user + sys) | p50 / p95 / p99 / max |
 |---|---|---|---|---|---|---|
-| 50 VUs x 1,000 loops (50k) | **Blood POC (4 workers, CA verified)** | **52,627 req/s** | **0.96 s** | **13.5 MB** | **3.07 s** | **0 / 1 / 3 / 15 ms** |
+| 50 VUs x 1,000 loops (50k) | **k6 v2.4.0 (50 VUs, CA verified)** | **56,160 req/s** | 0.99 s | 116 MB | 3.98 s | 0.39 / 2.74 / 4.79 / 15.8 ms |
+| 50 VUs x 1,000 loops (50k) | **Blood POC (4 workers, CA verified)** | 52,627 req/s | **0.96 s** | **13.5 MB** | **3.07 s** | 0.80 / 1.69 / 4.36 / 15.2 ms |
 | 50 VUs x 1,000 loops (50k) | JMeter 5.6.3 (50 JVM threads) | 23,776 req/s | 4.49 s | 831 MB | 16.94 s | 1 / 4 / 6 / 405 ms |
-| 200 VUs x 500 loops (100k) | **Blood POC (4 workers, CA verified)** | **57,284 req/s** | **1.76 s** | **23.5 MB** | **5.83 s** | **3 / 4 / 9 / 63 ms** |
+| 200 VUs x 500 loops (100k) | **k6 v2.4.0 (200 VUs, CA verified)** | **75,505 req/s** | **1.44 s** | 183 MB | 7.10 s | 1.22 / 6.52 / 12.83 / 37.4 ms |
+| 200 VUs x 500 loops (100k) | **Blood POC (4 workers, CA verified)** | 57,284 req/s | 1.76 s | **23.5 MB** | **5.83 s** | 3.17 / 4.98 / 9.57 / 63.6 ms |
 | 200 VUs x 500 loops (100k) | JMeter 5.6.3 (200 JVM threads) | 28,885 req/s | 5.61 s | 854 MB | 26.77 s | 3 / 11 / 22 / 1,070 ms |
 
-### Dynamic Plan E2E (`bench_dynamic.jmx` over TLS 1.3)
+### Dynamic Plan E2E (`bench_dynamic.jmx` / `k6/bench_dynamic.js` over TLS 1.3)
 
-20 VUs x 250 loops x 2 chained samplers (`CSVDataSet` -> `JSONPostProcessor` + `RegexExtractor` -> `${sid}`/`${msg}`/`${user}` in Sampler 2 + `ConstantThroughputTimer` at 5,000 RPS):
-- **10,000 samples**, **0 errors**, **10,000 extracted values**, **5,010 req/s** in **2.00 s**, **7.7 MB** peak RSS.
+20 VUs x 250 loops x 2 chained samplers (`CSVDataSet` -> JSON + Regex extraction -> chained `/echo` request + 5,000 RPS cap = 10,000 requests, 0 errors):
 
-Full methodology, KLL sub-millisecond percentiles, and sample `.jtl` artifacts live in [`results/BENCHMARK_RESULTS.md`](results/BENCHMARK_RESULTS.md).
+| Runner | Throughput | Wall time | Peak RSS | CPU (user + sys) | p50 / p95 / p99 / max |
+|---|---|---|---|---|---|
+| **Blood POC (4 workers)** | **5,010 req/s** | **2.00 s** | **7.7 MB** | **1.40 s** | 0.09 / 0.58 / 2.12 / 26.9 ms |
+| **k6 v2.4.0 (20 VUs, `--rps 5000`)** | 4,984 req/s | 2.10 s | 54.9 MB | 1.72 s | 0.20 / 0.51 / 0.67 / 8.6 ms |
+
+Full methodology, KLL vs. JTL percentiles, and sample `.jtl` artifacts live in [`results/BENCHMARK_RESULTS.md`](results/BENCHMARK_RESULTS.md).
 
 ## Quickstart
 
@@ -116,6 +124,10 @@ node bench_https_server.mjs &
 ├── users.csv                # Sample CSVDataSet input
 ├── bench_server.mjs         # 4-worker Node.js HTTP/1.1 keep-alive target server
 ├── bench_https_server.mjs   # 4-worker Node.js HTTPS/TLS 1.3 keep-alive target server
+├── k6/
+│   ├── bench_http.js        # Equivalent k6 HTTP benchmark script
+│   ├── bench_https.js       # Equivalent k6 HTTPS (TLS 1.3) benchmark script
+│   └── bench_dynamic.js     # Equivalent k6 CSV + JSON/Regex + 5,000 RPS script
 ├── scripts/
 │   ├── gen-certs.sh         # Generates local ECDSA P-256 CA and localhost server cert
 │   └── run-benchmarks.sh    # Runs the HTTP, dynamic, and HTTPS benchmark suite
