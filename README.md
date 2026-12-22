@@ -61,6 +61,12 @@ Measured on an 8-core Ubuntu 22.04 VM (x86_64, 31 GiB RAM, Blood 0.0.19, Clang 1
 | **Blood POC (4 workers)** | **5,010 req/s** | **2.00 s** | **7.7 MB** | **1.40 s** | 0.09 / 0.58 / 2.12 / 26.9 ms |
 | **k6 v2.4.0 (20 VUs, `--rps 5000`)** | 4,984 req/s | 2.10 s | 54.9 MB | 1.72 s | 0.20 / 0.51 / 0.67 / 8.6 ms |
 
+### Key Takeaways
+
+- **Plain HTTP:** Blood is **2x–2.85x faster than k6** (235k vs 83k req/s at 200 VUs) with **6x–11x less RAM** and **4x–4.7x less CPU**, avoiding k6's per-VU Goja JS VM overhead.
+- **HTTPS (TLS 1.3):** **k6 leads Blood on peak TLS throughput** at 200 VUs (75.5k vs 57.3k req/s) thanks to Go's assembly-accelerated `crypto/tls` scaling across all 8 cores, while Blood still uses **~8x less RAM** and **~18–23% less CPU**. Both significantly outperform JMeter.
+- **Dynamic 5,000 RPS cap:** Both hold the 5,000 RPS ceiling cleanly (`5,010` vs `4,984` req/s); Blood uses **7x less RAM** while k6 posts tighter p99/max tail latency.
+
 Full methodology, KLL vs. JTL percentiles, and sample `.jtl` artifacts live in [`results/BENCHMARK_RESULTS.md`](results/BENCHMARK_RESULTS.md).
 
 ## Quickstart
@@ -69,7 +75,7 @@ Full methodology, KLL vs. JTL percentiles, and sample `.jtl` artifacts live in [
 - [Blood](https://github.com/anomalyco/blood) (`blood` CLI, tested with `0.0.19`) + Clang/LLVM 18+
 - Node.js 18+ (for the local benchmark target servers)
 - OpenSSL (to generate local TLS certs for HTTPS benchmarks)
-- Optional: Apache JMeter 5.6.3 (to run side-by-side comparisons)
+- Optional: [k6](https://k6.io/) (tested with `v2.4.0`) and Apache JMeter `5.6.3` (for 3-way comparisons)
 
 ### Build & Test
 
@@ -88,19 +94,22 @@ usage: blood-jmeter <plan.jmx> [--jtl out.jtl] [--threads N] [--loops N] [--work
 ### Run Locally
 
 ```bash
-# 1. Plain HTTP benchmark
+# 1. Plain HTTP benchmark (Blood & k6)
 node bench_server.mjs &
 ./blood-jmeter bench.jmx --jtl out_http.jtl --workers 4
+k6 run -e VUS=50 -e ITERS=1000 k6/bench_http.js
 
 # 2. Generate local CA & localhost cert, then run HTTPS (TLS 1.3)
 ./scripts/gen-certs.sh
 node bench_https_server.mjs &
 ./blood-jmeter bench_https.jmx --ca-cert certs/ca.crt --jtl out_https.jtl --workers 4
+SSL_CERT_FILE="$PWD/certs/ca.crt" k6 run -e VUS=50 -e ITERS=1000 k6/bench_https.js
 
 # 3. Run dynamic plan (CSV + JSON/Regex extractors + 5,000 RPS cap over TLS 1.3)
 ./blood-jmeter bench_dynamic.jmx --ca-cert certs/ca.crt --jtl out_dyn.jtl --workers 4
+SSL_CERT_FILE="$PWD/certs/ca.crt" k6 run --rps 5000 k6/bench_dynamic.js
 
-# Or run the full benchmark suite (set JMETER_BIN=/path/to/jmeter if not on PATH)
+# Or run the full 3-way benchmark suite (set JMETER_BIN / K6_BIN if not on PATH)
 ./scripts/run-benchmarks.sh
 ```
 
