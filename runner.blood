@@ -1,0 +1,742 @@
+namespace blood_jmeter
+
+pub struct RunConfig {
+    pub plan: TestPlan
+    pub workers: u64
+    pub jtl_path: str
+    pub ca_cert_path: str
+}
+
+pub struct WorkerResult {
+    pub ok: u64
+    pub err: u64
+    pub bytes: u64
+    pub total_ns: u64
+    pub dials: u64
+    pub reuses: u64
+    pub extracted_count: u64
+    pub kll: sketch.Kll
+    pub jtl_rows: std.bytes.Bytes
+}
+
+pub struct RunSummary {
+    pub total_samples: u64
+    pub ok_samples: u64
+    pub err_samples: u64
+    pub total_bytes: u64
+    pub elapsed_ns: u64
+    pub dials: u64
+    pub reuses: u64
+    pub extracted_count: u64
+    pub min_ms: f64
+    pub avg_ms: f64
+    pub p50_ms: f64
+    pub p90_ms: f64
+    pub p95_ms: f64
+    pub p99_ms: f64
+    pub max_ms: f64
+}
+
+pub enum RunError {
+    Io { msg: str }
+    Sketch { msg: str }
+    Http { msg: str }
+    Tls { msg: str }
+}
+
+priv struct SharedRunData {
+    plan: TestPlan
+    datasets: Vec<CsvDataset>
+    ca_pem: Vec<u8>
+}
+
+priv struct VuState {
+    vu_id: u64
+    iter: u64
+    sampler_idx: u64
+    start_ns: u64
+    start_wall_ms: i64
+    status: u16
+    bytes_read: u64
+    body_buf: Vec<u8>
+    vars: Map<str, str>
+    waiting: bool
+    ready_at_ns: u64
+    done: bool
+}
+
+priv fn ticket_key(slot: u32, gen: u32) -> u64 {
+    (slot.to_u64() << 32) | gen.to_u64()
+}
+
+priv fn parse_method(m: str) -> http.Method {
+    if m == "POST" { http.Method.Post }
+    else if m == "PUT" { http.Method.Put }
+    else if m == "DELETE" { http.Method.Delete }
+    else if m == "PATCH" { http.Method.Patch }
+    else if m == "HEAD" { http.Method.Head }
+    else if m == "OPTIONS" { http.Method.Options }
+    else { http.Method.Get }
+}
+
+priv fn load_vu_csv_vars(mut vu: VuState, datasets: [CsvDataset]) {
+    for ds in datasets {
+        let nrows = ds.rows.len()
+        if nrows == 0 {
+            continue
+        }
+        let row_idx = (vu.vu_id - 1 + vu.iter) % nrows
+        let row = ds.rows[row_idx]
+        let nvars = ds.var_names.len()
+        let ncols = row.len()
+        let n = if nvars < ncols { nvars } else { ncols }
+        for c in 0..n {
+            vu.vars.insert(ds.var_names[c].clone(), row[c].clone())
+        }
+    }
+}
+
+priv fn build_request(sampler: HttpSampler, headers: [HeaderPair], vars: Map<str, str>) -> Option<http.ClientRequest> {
+    let url = interpolate(sampler.url, vars)
+    let req = http.ClientRequest.new(parse_method(sampler.method), url)
+    for h in headers {
+        let hv = interpolate(h.value, vars)
+        req = try { req.with_added_header(h.name, hv)? } catch {
+            _ => return Option.None
+        }
+    }
+    Option.Some(move req)
+}
+
+priv fn check_assertions(body: [u8], assertions: [str]) -> bool {
+    if assertions.len() == 0 {
+        return true
+    }
+    let text = std.text.from_utf8_slice(body) catch { _ => return false }
+    for needle in assertions {
+        if !text.contains(needle) {
+            return false
+        }
+    }
+    true
+}
+
+priv fn run_extractors(
+    body: [u8],
+    json_exts: [JsonExtractorCfg],
+    regex_exts: [RegexExtractorCfg],
+    mut vars: Map<str, str>,
+) -> u64 {
+    let count: u64 = 0
+    for je in json_exts {
+        if extract_json_path(body, je.expr) is .Some(v) {
+            vars.insert(je.ref_name.clone(), v)
+            count += 1
+        } else if !je.default_val.is_empty() {
+            vars.insert(je.ref_name.clone(), je.default_val.clone())
+        }
+    }
+    if regex_exts.len() > 0 {
+        let body_text = try { std.text.from_utf8_slice(body)? } catch { _ => "" }
+        for re in regex_exts {
+            if extract_regex(body_text, re.pattern, re.group) is .Some(v) {
+                vars.insert(re.ref_name.clone(), v)
+                count += 1
+            } else if !re.default_val.is_empty() {
+                vars.insert(re.ref_name.clone(), re.default_val.clone())
+            }
+        }
+    }
+    count
+}
+
+priv fn append_jtl_row(
+    mut out: std.bytes.Bytes,
+    ts_ms: i64,
+    elapsed_ms: u64,
+    label: str,
+    code: u16,
+    thread_id: u64,
+    success: bool,
+    fail_msg: str,
+    bytes: u64,
+    all_threads: u64,
+    url: str,
+) {
+    out.push_i64(ts_ms)
+    out.push_byte(',')
+    out.push_u64(elapsed_ms)
+    out.push_byte(',')
+    out.push_str(label)
+    out.push_byte(',')
+    out.push_u64(code.to_u64())
+    out.push_byte(',')
+    if success { out.push_str("OK") } else { out.push_str("FAIL") }
+    out.push_str(",BloodVU-")
+    out.push_u64(thread_id)
+    out.push_str(",text,")
+    if success { out.push_str("true") } else { out.push_str("false") }
+    out.push_byte(',')
+    out.push_str(fail_msg)
+    out.push_byte(',')
+    out.push_u64(bytes)
+    out.push_str(",0,")
+    out.push_u64(all_threads)
+    out.push_byte(',')
+    out.push_u64(all_threads)
+    out.push_byte(',')
+    out.push_str(url)
+    out.push_byte(',')
+    out.push_u64(elapsed_ms)
+    out.push_str(",0,0\n")
+}
+
+priv fn try_submit_vu(
+    mut core: http.ClientReactorCore,
+    cfg: http.ClientReactorConfig,
+    data: SharedRunData,
+    ca_store: Option<tls.TrustStore>,
+    limiter: ratelimit.AtomicLimiter,
+    use_limiter: bool,
+    mut vus: Vec<VuState>,
+    vu_idx: u64,
+    mut ticket_map: Map<u64, u64>,
+    now_ns: u64,
+    now_wall_ms: i64,
+) -> i8 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, http.HostLookup } {
+    // Returns: 1 = submitted, 0 = rate-limited (parked), -1 = error
+    if use_limiter {
+        match limiter.check(now_ns) {
+            ratelimit.Decision.Allowed => {}
+            ratelimit.Decision.Denied { retry_after_ns } => {
+                vus[vu_idx].waiting = true
+                vus[vu_idx].ready_at_ns = now_ns + retry_after_ns
+                return 0
+            }
+            ratelimit.Decision.ExceedsBurst => {
+                vus[vu_idx].waiting = true
+                vus[vu_idx].ready_at_ns = now_ns + 1_000_000u64
+                return 0
+            }
+        }
+    }
+
+    if vus[vu_idx].sampler_idx == 0 && !data.datasets.is_empty() {
+        load_vu_csv_vars(mut vus[vu_idx], data.datasets)
+    }
+
+    let s_idx = vus[vu_idx].sampler_idx
+    let .Some(req) = build_request(data.plan.samplers[s_idx], data.plan.headers, vus[vu_idx].vars) else {
+        return -1
+    }
+    let roots_opt: Option<tls.TrustStore> = if ca_store is .Some(ts) {
+        Option.Some(ts.clone())
+    } else {
+        Option.None
+    }
+    let prep = try { cfg.resolve_request(move req, move roots_opt)? } catch {
+        _ => return -1
+    }
+    vus[vu_idx].waiting = false
+    vus[vu_idx].start_ns = now_ns
+    vus[vu_idx].start_wall_ms = now_wall_ms
+    vus[vu_idx].status = 0
+    vus[vu_idx].bytes_read = 0
+    vus[vu_idx].body_buf.clear()
+    let ticket = core.submit_open(move prep, now_ns)
+    ticket_map.insert(ticket_key(ticket.slot, ticket.gen), vu_idx)
+    1
+}
+
+priv fn run_worker(
+    worker_id: u64,
+    vu_start: u64,
+    vu_count: u64,
+    data: SharedRunData,
+    limiter: ratelimit.AtomicLimiter,
+    use_limiter: bool,
+    record_jtl: bool,
+) -> WorkerResult needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, http.HostLookup } fails { RunError } {
+    let max_c: u64 = if vu_count < 16 { 16 } else { vu_count }
+    let cfg = http.ClientReactorConfig.default()
+        .with_allow_http(true)
+        .with_allow_private_ips(true)
+        .with_max_conns_per_host(max_c)
+        .with_max_idle_per_host(max_c)
+        .with_max_idle_total(max_c)
+
+    let ca_store: Option<tls.TrustStore> = if !data.ca_pem.is_empty() {
+        let ts = try { tls.TrustStore.from_pem(data.ca_pem)? } catch {
+            _ => fail RunError.Tls { msg: "failed to parse CA PEM certificate" }
+        }
+        Option.Some(ts)
+    } else {
+        Option.None
+    }
+
+    let core = try { http.ClientReactorCore.open(cfg)? } catch {
+        _ => fail RunError.Io { msg: "failed to open reactor poller" }
+    }
+
+    let kll = try { sketch.Kll.new(200u16, 42u64 + worker_id)? } catch {
+        _ => {
+            core.shutdown()
+            fail RunError.Sketch { msg: "failed to init KLL sketch" }
+        }
+    }
+
+    let vus: Vec<VuState> = []
+    let bodies: Vec<Option<http.BodyHandle>> = Vec.new_linear<Option<http.BodyHandle>>()
+    for i in 0..vu_count {
+        vus.push(VuState {
+            vu_id: vu_start + i + 1
+            iter: 0
+            sampler_idx: 0
+            start_ns: 0
+            start_wall_ms: 0
+            status: 0
+            bytes_read: 0
+            body_buf: []
+            vars: Map.new()
+            waiting: false
+            ready_at_ns: 0
+            done: false
+        })
+        bodies.push_linear(Option.None)
+    }
+
+    let ticket_map: Map<u64, u64> = Map.new()
+    let jtl_rows = std.bytes.Bytes.new()
+    let ok_count: u64 = 0
+    let err_count: u64 = 0
+    let total_bytes: u64 = 0
+    let total_ns: u64 = 0
+    let extracted_count: u64 = 0
+    let remaining_vus: u64 = vu_count
+    let has_assertions = !data.plan.assertions.is_empty()
+    let has_extractors = !data.plan.json_extractors.is_empty() || !data.plan.regex_extractors.is_empty()
+    let need_body = has_assertions || has_extractors
+    let n_samplers = data.plan.samplers.len()
+
+    let init_ns = std.sys.Clock.now()
+    let init_wall_ms = std.sys.Clock.wall().ns / 1_000_000
+    for i in 0..vu_count {
+        let rc = try_submit_vu(mut core, cfg, data, ca_store, limiter, use_limiter, mut vus, i, mut ticket_map, init_ns, init_wall_ms)
+        if rc < 0 {
+            err_count += 1
+            remaining_vus -= 1
+        }
+    }
+
+    while remaining_vus > 0 {
+        // Wake any rate-limited VUs whose token is ready
+        let pre_ns = std.sys.Clock.now()
+        let pre_wall_ms = std.sys.Clock.wall().ns / 1_000_000
+        let earliest_wait_ns: u64 = 0
+        if use_limiter {
+            for i in 0..vu_count {
+                if vus[i].waiting && !vus[i].done {
+                    if pre_ns >= vus[i].ready_at_ns {
+                        let rc = try_submit_vu(mut core, cfg, data, ca_store, limiter, use_limiter, mut vus, i, mut ticket_map, pre_ns, pre_wall_ms)
+                        if rc < 0 {
+                            vus[i].waiting = false
+                            vus[i].done = true
+                            err_count += 1
+                            remaining_vus -= 1
+                        } else if rc == 0 {
+                            let rem = if vus[i].ready_at_ns > pre_ns { vus[i].ready_at_ns - pre_ns } else { 100_000u64 }
+                            if earliest_wait_ns == 0 || rem < earliest_wait_ns {
+                                earliest_wait_ns = rem
+                            }
+                        }
+                    } else {
+                        let rem = vus[i].ready_at_ns - pre_ns
+                        if earliest_wait_ns == 0 || rem < earliest_wait_ns {
+                            earliest_wait_ns = rem
+                        }
+                    }
+                }
+            }
+        }
+
+        let poll_timeout: u64 = if core.has_events() {
+            0u64
+        } else if earliest_wait_ns > 0 && earliest_wait_ns < 1_000_000u64 {
+            earliest_wait_ns
+        } else {
+            1_000_000u64
+        }
+
+        let _ = try { core.poll_once(Option.Some(poll_timeout))? } catch {
+            _ => break
+        }
+        let events = core.take_events()
+        let now_ns = std.sys.Clock.now()
+        let now_wall_ms = std.sys.Clock.wall().ns / 1_000_000
+
+        for ev in move events {
+            match move ev {
+                http.ReactorEvent.Opened { slot, gen, response } => {
+                    let (status, headers, body) = http.OpenedResponse.into_parts(move response)
+                    let _ = headers
+                    let key = ticket_key(slot, gen)
+                    if ticket_map.lookup(key) is .Some(vu_idx) {
+                        vus[vu_idx].status = status
+                        let _ = core.submit_read(body, 65536, now_ns)
+                        let prev = std.mem.replace<Option<http.BodyHandle>>(mut bodies[vu_idx], Option.Some(move body))
+                        if move prev is .Some(old_b) {
+                            let _ = core.submit_close(move old_b, true, now_ns)
+                        }
+                    } else {
+                        let _ = core.submit_close(move body, true, now_ns)
+                    }
+                }
+                http.ReactorEvent.ReadDone { slot, gen, chunk } => {
+                    let key = ticket_key(slot, gen)
+                    if ticket_map.lookup(key) is .Some(vu_idx) {
+                        let n = chunk.data.len()
+                        vus[vu_idx].bytes_read += n
+                        if need_body && n > 0 {
+                            for b in chunk.data {
+                                vus[vu_idx].body_buf.push(b)
+                            }
+                        }
+                        if chunk.done {
+                            let _ = ticket_map.remove(key)
+                            let prev = std.mem.replace<Option<http.BodyHandle>>(mut bodies[vu_idx], Option.None)
+                            if move prev is .Some(body) {
+                                let _ = core.submit_close(move body, false, now_ns)
+                            }
+                            let lat_ns = if now_ns >= vus[vu_idx].start_ns { now_ns - vus[vu_idx].start_ns } else { 0 }
+                            let lat_ms_f = lat_ns.to_f64() / 1_000_000.0
+                            let _ = try { kll.add(lat_ms_f)? } catch { _ => () }
+                            total_ns += lat_ns
+                            total_bytes += vus[vu_idx].bytes_read
+
+                            let status = vus[vu_idx].status
+                            let status_ok = status >= 200 && status < 400
+                            let assert_ok = if status_ok && has_assertions {
+                                check_assertions(vus[vu_idx].body_buf, data.plan.assertions)
+                            } else {
+                                status_ok
+                            }
+                            if status_ok && has_extractors {
+                                extracted_count += run_extractors(
+                                    vus[vu_idx].body_buf,
+                                    data.plan.json_extractors,
+                                    data.plan.regex_extractors,
+                                    mut vus[vu_idx].vars,
+                                )
+                            }
+                            if assert_ok {
+                                ok_count += 1
+                            } else {
+                                err_count += 1
+                            }
+                            if record_jtl {
+                                let s_idx = vus[vu_idx].sampler_idx
+                                let fmsg = if assert_ok { "" } else if !status_ok { "bad status" } else { "assertion failed" }
+                                append_jtl_row(
+                                    mut jtl_rows,
+                                    vus[vu_idx].start_wall_ms,
+                                    lat_ns / 1_000_000,
+                                    data.plan.samplers[s_idx].name,
+                                    status,
+                                    vus[vu_idx].vu_id,
+                                    assert_ok,
+                                    fmsg,
+                                    vus[vu_idx].bytes_read,
+                                    data.plan.num_threads,
+                                    data.plan.samplers[s_idx].url,
+                                )
+                            }
+
+                            vus[vu_idx].sampler_idx += 1
+                            if vus[vu_idx].sampler_idx >= n_samplers {
+                                vus[vu_idx].sampler_idx = 0
+                                vus[vu_idx].iter += 1
+                            }
+                            if vus[vu_idx].iter >= data.plan.loops {
+                                vus[vu_idx].done = true
+                                remaining_vus -= 1
+                            } else {
+                                let rc = try_submit_vu(mut core, cfg, data, ca_store, limiter, use_limiter, mut vus, vu_idx, mut ticket_map, now_ns, now_wall_ms)
+                                if rc < 0 {
+                                    err_count += 1
+                                    remaining_vus -= 1
+                                }
+                            }
+                        } else {
+                            let prev = std.mem.replace<Option<http.BodyHandle>>(mut bodies[vu_idx], Option.None)
+                            if move prev is .Some(body) {
+                                let _ = core.submit_read(body, 65536, now_ns)
+                                let dropped = std.mem.replace<Option<http.BodyHandle>>(mut bodies[vu_idx], Option.Some(move body))
+                                if move dropped is .Some(old_b) {
+                                    let _ = core.submit_close(move old_b, true, now_ns)
+                                }
+                            }
+                        }
+                    }
+                }
+                http.ReactorEvent.OpenFailed { slot, gen, err, retryable_stale } => {
+                    let _ = err
+                    let _ = retryable_stale
+                    let key = ticket_key(slot, gen)
+                    if ticket_map.remove(key) is .Some(vu_idx) {
+                        let lat_ns = if now_ns >= vus[vu_idx].start_ns { now_ns - vus[vu_idx].start_ns } else { 0 }
+                        total_ns += lat_ns
+                        err_count += 1
+                        if record_jtl {
+                            let s_idx = vus[vu_idx].sampler_idx
+                            append_jtl_row(
+                                mut jtl_rows,
+                                vus[vu_idx].start_wall_ms,
+                                lat_ns / 1_000_000,
+                                data.plan.samplers[s_idx].name,
+                                0,
+                                vus[vu_idx].vu_id,
+                                false,
+                                "open failed",
+                                0,
+                                data.plan.num_threads,
+                                data.plan.samplers[s_idx].url,
+                            )
+                        }
+                        vus[vu_idx].sampler_idx += 1
+                        if vus[vu_idx].sampler_idx >= n_samplers {
+                            vus[vu_idx].sampler_idx = 0
+                            vus[vu_idx].iter += 1
+                        }
+                        if vus[vu_idx].iter >= data.plan.loops {
+                            vus[vu_idx].done = true
+                            remaining_vus -= 1
+                        } else {
+                            let rc = try_submit_vu(mut core, cfg, data, ca_store, limiter, use_limiter, mut vus, vu_idx, mut ticket_map, now_ns, now_wall_ms)
+                            if rc < 0 {
+                                err_count += 1
+                                remaining_vus -= 1
+                            }
+                        }
+                    }
+                }
+                http.ReactorEvent.ReadFailed { slot, gen, err } => {
+                    let _ = err
+                    let key = ticket_key(slot, gen)
+                    if ticket_map.remove(key) is .Some(vu_idx) {
+                        let prev = std.mem.replace<Option<http.BodyHandle>>(mut bodies[vu_idx], Option.None)
+                        if move prev is .Some(body) {
+                            let _ = core.submit_close(move body, true, now_ns)
+                        }
+                        let lat_ns = if now_ns >= vus[vu_idx].start_ns { now_ns - vus[vu_idx].start_ns } else { 0 }
+                        total_ns += lat_ns
+                        err_count += 1
+                        vus[vu_idx].sampler_idx += 1
+                        if vus[vu_idx].sampler_idx >= n_samplers {
+                            vus[vu_idx].sampler_idx = 0
+                            vus[vu_idx].iter += 1
+                        }
+                        if vus[vu_idx].iter >= data.plan.loops {
+                            vus[vu_idx].done = true
+                            remaining_vus -= 1
+                        } else {
+                            let rc = try_submit_vu(mut core, cfg, data, ca_store, limiter, use_limiter, mut vus, vu_idx, mut ticket_map, now_ns, now_wall_ms)
+                            if rc < 0 {
+                                err_count += 1
+                                remaining_vus -= 1
+                            }
+                        }
+                    }
+                }
+                http.ReactorEvent.Closed { slot, gen } => {
+                    let _ = slot
+                    let _ = gen
+                }
+            }
+        }
+    }
+
+    let final_dials = core.dials()
+    let final_reuses = core.reuses()
+    let cleanup_ns = std.sys.Clock.now()
+    std.Vec.drain_with<Option<http.BodyHandle>>(move bodies) { move item =>
+        if move item is .Some(b) {
+            let _ = core.submit_close(move b, true, cleanup_ns)
+        }
+    }
+    core.shutdown()
+
+    WorkerResult {
+        ok: ok_count
+        err: err_count
+        bytes: total_bytes
+        total_ns: total_ns
+        dials: final_dials
+        reuses: final_reuses
+        extracted_count: extracted_count
+        kll: kll
+        jtl_rows: jtl_rows
+    }
+}
+
+pub fn run_plan(cfg: RunConfig) -> RunSummary
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Fs, http.HostLookup, std.tasks.Tasks }
+    fails { RunError }
+{
+    let total_vus = cfg.plan.num_threads
+    let max_workers = if cfg.workers > 0 { cfg.workers } else { std.tasks.Tasks.width() }
+    let n_workers = if total_vus < max_workers { total_vus } else { max_workers }
+    let actual_workers = if n_workers == 0 { 1 } else { n_workers }
+    let record_jtl = !cfg.jtl_path.is_empty()
+
+    let datasets: Vec<CsvDataset> = []
+    for cc in cfg.plan.csv_configs {
+        let raw = try { std.sys.Fs.read(cc.filename)? } catch {
+            _ => fail RunError.Io { msg: "failed to read CSV dataset: ${cc.filename}" }
+        }
+        datasets.push(load_csv_dataset(raw, cc.var_names, cc.ignore_first_line))
+    }
+
+    let ca_pem: Vec<u8> = if !cfg.ca_cert_path.is_empty() {
+        try { std.sys.Fs.read(cfg.ca_cert_path)? } catch {
+            _ => fail RunError.Io { msg: "failed to read CA cert: ${cfg.ca_cert_path}" }
+        }
+    } else {
+        []
+    }
+
+    let target_rps = cfg.plan.target_rps
+    let use_limiter = target_rps > 0
+    let burst: u64 = if target_rps > 0 {
+        let b = target_rps / 10
+        if b < 1 { 1 } else if b > 64 { 64 } else { b }
+    } else {
+        1
+    }
+    let lim_cfg = if use_limiter {
+        ratelimit.Config.per_second(target_rps, burst)
+    } else {
+        ratelimit.Config.unlimited()
+    }
+
+    let t0 = std.sys.Clock.now()
+    let limiter = ratelimit.AtomicLimiter.with_origin(lim_cfg, t0)
+
+    let shared_data = std.sync.Shared.new(SharedRunData {
+        plan: TestPlan {
+            name: cfg.plan.name.clone()
+            num_threads: cfg.plan.num_threads
+            loops: cfg.plan.loops
+            ramp_time_secs: cfg.plan.ramp_time_secs
+            target_rps: cfg.plan.target_rps
+            samplers: cfg.plan.samplers.clone()
+            headers: cfg.plan.headers.clone()
+            assertions: cfg.plan.assertions.clone()
+            csv_configs: cfg.plan.csv_configs.clone()
+            json_extractors: cfg.plan.json_extractors.clone()
+            regex_extractors: cfg.plan.regex_extractors.clone()
+        }
+        datasets: datasets
+        ca_pem: ca_pem
+    })
+    defer std.sync.Shared.release(move shared_data)
+
+    let base_per = total_vus / actual_workers
+    let extra = total_vus % actual_workers
+
+    let results: Vec<WorkerResult> = []
+    let task_handles: Vec<std.tasks.Task<Result<WorkerResult, RunError>, std.tasks.NoError>> = Vec.new_linear<std.tasks.Task<Result<WorkerResult, RunError>, std.tasks.NoError>>()
+
+    scope {
+        let offset: u64 = 0
+        for w in 0..actual_workers {
+            let count = base_per + (if w < extra { 1 } else { 0 })
+            let vu_start = offset
+            let t = fork {
+                let sd = shared_data.share()
+                defer std.sync.Shared.release(move sd)
+                sd.with { d => try run_worker(w, vu_start, count, d, limiter, use_limiter, record_jtl) }
+            }
+            task_handles.push_linear(move t)
+            offset += count
+        }
+
+        std.Vec.drain_with<std.tasks.Task<Result<WorkerResult, RunError>, std.tasks.NoError>>(move task_handles) { move handle =>
+            let r = std.tasks.Task.join_ok(move handle)
+            if move r is .Ok(wr) {
+                results.push(move wr)
+            }
+        }
+    }
+
+    let elapsed_ns = std.sys.Clock.now() - t0
+
+    let merged_kll = try { sketch.Kll.new(200u16, 1u64)? } catch {
+        _ => fail RunError.Sketch { msg: "failed to init merged KLL" }
+    }
+
+    let ok_total: u64 = 0
+    let err_total: u64 = 0
+    let bytes_total: u64 = 0
+    let lat_ns_total: u64 = 0
+    let dials_total: u64 = 0
+    let reuses_total: u64 = 0
+    let extracted_total: u64 = 0
+
+    let jtl_all = std.bytes.Bytes.new()
+    if record_jtl {
+        jtl_all.push_str("timeStamp,elapsed,label,responseCode,responseMessage,threadName,dataType,success,failureMessage,bytes,sentBytes,grpThreads,allThreads,URL,Latency,IdleTime,Connect\n")
+    }
+
+    for wr in move results {
+        ok_total += wr.ok
+        err_total += wr.err
+        bytes_total += wr.bytes
+        lat_ns_total += wr.total_ns
+        dials_total += wr.dials
+        reuses_total += wr.reuses
+        extracted_total += wr.extracted_count
+        let _ = try { merged_kll.merge(wr.kll)? } catch { _ => () }
+        if record_jtl {
+            jtl_all.push_bytes(wr.jtl_rows.view_of())
+        }
+    }
+
+    if record_jtl {
+        let jtl_vec = std.bytes.Bytes.into_vec(move jtl_all)
+        try { std.sys.Fs.write(cfg.jtl_path, jtl_vec)? } catch {
+            _ => fail RunError.Io { msg: "failed to write JTL file" }
+        }
+    }
+
+    let total_samples = ok_total + err_total
+    let avg_ms = if total_samples > 0 {
+        (lat_ns_total.to_f64() / total_samples.to_f64()) / 1_000_000.0
+    } else {
+        0.0
+    }
+
+    let min_ms = try { merged_kll.min()? } catch { _ => 0.0 }
+    let max_ms = try { merged_kll.max()? } catch { _ => 0.0 }
+    let p50_ms = try { merged_kll.quantile(0.50)? } catch { _ => 0.0 }
+    let p90_ms = try { merged_kll.quantile(0.90)? } catch { _ => 0.0 }
+    let p95_ms = try { merged_kll.quantile(0.95)? } catch { _ => 0.0 }
+    let p99_ms = try { merged_kll.quantile(0.99)? } catch { _ => 0.0 }
+
+    RunSummary {
+        total_samples: total_samples
+        ok_samples: ok_total
+        err_samples: err_total
+        total_bytes: bytes_total
+        elapsed_ns: elapsed_ns
+        dials: dials_total
+        reuses: reuses_total
+        extracted_count: extracted_total
+        min_ms: min_ms
+        avg_ms: avg_ms
+        p50_ms: p50_ms
+        p90_ms: p90_ms
+        p95_ms: p95_ms
+        p99_ms: p99_ms
+        max_ms: max_ms
+    }
+}

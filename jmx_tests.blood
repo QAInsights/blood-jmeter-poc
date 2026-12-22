@@ -1,0 +1,92 @@
+namespace blood_jmeter
+
+test "parses JMeter 5.6.3 jmx plan with CSV, extractors, and throughput timer" {
+    let xml_doc = """
+<?xml version="1.0" encoding="UTF-8"?>
+<jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3">
+  <hashTree>
+    <TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="Local Bench Plan" enabled="true"/>
+    <hashTree>
+      <CSVDataSet guiclass="TestBeanGUI" testclass="CSVDataSet" testname="Users CSV" enabled="true">
+        <stringProp name="filename">users.csv</stringProp>
+        <stringProp name="variableNames">user,token</stringProp>
+        <boolProp name="ignoreFirstLine">true</boolProp>
+      </CSVDataSet>
+      <hashTree/>
+      <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="Users" enabled="true">
+        <stringProp name="ThreadGroup.num_threads">50</stringProp>
+        <stringProp name="ThreadGroup.ramp_time">0</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController">
+          <stringProp name="LoopController.loops">200</stringProp>
+        </elementProp>
+      </ThreadGroup>
+      <hashTree>
+        <ConstantThroughputTimer guiclass="TestBeanGUI" testclass="ConstantThroughputTimer" testname="RPS" enabled="true">
+          <doubleProp>
+            <name>throughput</name>
+            <value>60000.0</value>
+          </doubleProp>
+        </ConstantThroughputTimer>
+        <hashTree/>
+        <HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Headers" enabled="true">
+          <collectionProp name="HeaderManager.headers">
+            <elementProp name="" elementType="Header">
+              <stringProp name="Header.name">X-Bench</stringProp>
+              <stringProp name="Header.value">blood</stringProp>
+            </elementProp>
+          </collectionProp>
+        </HeaderManager>
+        <hashTree/>
+        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="GET /ping" enabled="true">
+          <stringProp name="HTTPSampler.domain">127.0.0.1</stringProp>
+          <stringProp name="HTTPSampler.port">18080</stringProp>
+          <stringProp name="HTTPSampler.protocol">http</stringProp>
+          <stringProp name="HTTPSampler.path">/ping</stringProp>
+          <stringProp name="HTTPSampler.method">GET</stringProp>
+        </HTTPSamplerProxy>
+        <hashTree>
+          <ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Check OK" enabled="true">
+            <collectionProp name="Asserion.test_strings">
+              <stringProp name="49586">ok</stringProp>
+            </collectionProp>
+          </ResponseAssertion>
+          <hashTree/>
+          <JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="Extract status" enabled="true">
+            <stringProp name="JSONPostProcessor.referenceNames">resp_status</stringProp>
+            <stringProp name="JSONPostProcessor.jsonPathExprs">$.status</stringProp>
+            <stringProp name="JSONPostProcessor.defaultValues">NONE</stringProp>
+          </JSONPostProcessor>
+          <hashTree/>
+          <RegexExtractor guiclass="RegexExtractorGui" testclass="RegexExtractor" testname="Extract msg" enabled="true">
+            <stringProp name="RegexExtractor.refname">resp_msg</stringProp>
+            <stringProp name="RegexExtractor.regex">"msg":"([^"]+)"</stringProp>
+            <stringProp name="RegexExtractor.template">$1$</stringProp>
+            <stringProp name="RegexExtractor.default">MISSING</stringProp>
+          </RegexExtractor>
+          <hashTree/>
+        </hashTree>
+      </hashTree>
+    </hashTree>
+  </hashTree>
+</jmeterTestPlan>
+"""
+    let plan = parse_jmx(xml_doc)?
+    assert plan.name == "Local Bench Plan"
+    assert plan.num_threads == 50
+    assert plan.loops == 200
+    assert plan.target_rps == 1000
+    assert plan.samplers.len() == 1
+    assert plan.samplers[0].url == "http://127.0.0.1:18080/ping"
+    assert plan.headers.len() == 1
+    assert plan.assertions.len() == 1
+    assert plan.csv_configs.len() == 1
+    assert plan.csv_configs[0].filename == "users.csv"
+    assert plan.csv_configs[0].var_names.len() == 2
+    assert plan.csv_configs[0].ignore_first_line == true
+    assert plan.json_extractors.len() == 1
+    assert plan.json_extractors[0].ref_name == "resp_status"
+    assert plan.json_extractors[0].expr == "$.status"
+    assert plan.regex_extractors.len() == 1
+    assert plan.regex_extractors[0].ref_name == "resp_msg"
+    assert plan.regex_extractors[0].group == 1
+}

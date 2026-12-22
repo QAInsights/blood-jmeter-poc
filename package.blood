@@ -1,0 +1,18 @@
+Package {
+    name: "blood_jmeter"
+    version: "0.1.0"
+    entry: "blood_jmeter.main"
+    deps: [
+        Dep { name: "xml", source: .Blood }
+        Dep { name: "sketch", source: .Blood }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "csv", source: .Blood }
+        Dep { name: "regex", source: .Blood }
+        Dep { name: "ratelimit", source: .Blood }
+        Dep { name: "tls", source: .Blood, caps: [.Fs] }
+    ]
+    grants: [
+        Grant { via: ["http", "schedule"], caps: [.Clock] }
+        Grant { via: ["http", "tls.io"], caps: [.Fs, .Net] }
+    ]
+}

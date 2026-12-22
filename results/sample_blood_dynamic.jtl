@@ -1,0 +1,51 @@
+timeStamp,elapsed,label,responseCode,responseMessage,threadName,dataType,success,failureMessage,bytes,sentBytes,grpThreads,allThreads,URL,Latency,IdleTime,Connect
+1797974271162,8,1. Login /ping,200,OK,BloodVU-1,text,true,,53,0,20,20,https://localhost:18443/ping,8,0,0
+1797974271170,2,2. Echo with extracted vars,200,OK,BloodVU-1,text,true,,78,0,20,20,https://localhost:18443/echo?sid=${sid}&msg=${msg}&user=${user},2,0,0
+1797974271162,11,1. Login /ping,200,OK,BloodVU-3,text,true,,53,0,20,20,https://localhost:18443/ping,11,0,0
+1797974271162,11,1. Login /ping,200,OK,BloodVU-2,text,true,,53,0,20,20,https://localhost:18443/ping,11,0,0
+1797974271173,1,1. Login /ping,200,OK,BloodVU-1,text,true,,53,0,20,20,https://localhost:18443/ping,1,0,0
+1797974271173,1,2. Echo with extracted vars,200,OK,BloodVU-3,text,true,,78,0,20,20,https://localhost:18443/echo?sid=${sid}&msg=${msg}&user=${user},1,0,0
+1797974271174,1,2. Echo with extracted vars,200,OK,BloodVU-2,text,true,,74,0,20,20,https://localhost:18443/echo?sid=${sid}&msg=${msg}&user=${user},1,0,0
+1797974271174,2,2. Echo with extracted vars,200,OK,BloodVU-1,text,true,,74,0,20,20,https://localhost:18443/echo?sid=${sid}&msg=${msg}&user=${user},2,0,0
+1797974271175,2,1. Login /ping,200,OK,BloodVU-2,text,true,,53,0,20,20,https://localhost:18443/ping,2,0,0
+1797974271175,2,1. Login /ping,200,OK,BloodVU-3,text,true,,53,0,20,20,https://localhost:18443/ping,2,0,0
+1797974271177,1,2. Echo with extracted vars,200,OK,BloodVU-2,text,true,,78,0,20,20,https://localhost:18443/echo?sid=${sid}&msg=${msg}&user=${user},1,0,0
+1797974271178,0,1. Login /ping,200,OK,BloodVU-2,text,true,,53,0,20,20,https://localhost:18443/ping,0,0,0
+1797974271177,1,1. Login /ping,200,OK,BloodVU-1,text,true,,53,0,20,20,https://localhost:18443/ping,1,0,0
+1797974271178,1,2. Echo with extracted vars,200,OK,BloodVU-3,text,true,,76,0,20,20,https://localhost:18443/echo?sid=${sid}&msg=${msg}&user=${user},1,0,0
+1797974271179,0,2. Echo with extracted vars,200,OK,BloodVU-2,text,true,,76,0,20,20,https://localhost:18443/echo?sid=${sid}&msg=${msg}&user=${user},0,0,0
+1797974271162,19,1. Login /ping,200,OK,BloodVU-5,text,true,,53,0,20,20,https://localhost:18443/ping,19,0,0
+1797974271179,2,2. Echo with extracted vars,200,OK,BloodVU-1,text,true,,78,0,20,20,https://localhost:18443/echo?sid=${sid}&msg=${msg}&user=${user},2,0,0
+1797974271179,2,1. Login /ping,200,OK,BloodVU-3,text,true,,53,0,20,20,https://localhost:18443/ping,2,0,0
+1797974271179,2,1. Login /ping,200,OK,BloodVU-2,text,true,,53,0,20,20,https://localhost:18443/ping,2,0,0
+1797974271182,5,2. Echo with extracted vars,200,OK,BloodVU-5,text,true,,78,0,20,20,https://localhost:18443/echo?sid=${sid}&msg=${msg}&user=${user},5,0,0
+1797974271182,5,1. Login /ping,200,OK,BloodVU-1,text,true,,53,0,20,20,https://localhost:18443/ping,5,0,0
+1797974271182,5,2. Echo with extracted vars,200,OK,BloodVU-3,text,true,,78,0,20,20,https://localhost:18443/echo?sid=${sid}&msg=${msg}&user=${user},5,0,0
+1797974271182,5,2. Echo with extracted vars,200,OK,BloodVU-2,text,true,,78,0,20,20,https://localhost:18443/echo?sid=${sid}&msg=${msg}&user=${user},5,0,0
+1797974271187,1,1. Login /ping,200,OK,BloodVU-5,text,true,,53,0,20,20,https://localhost:18443/ping,1,0,0
+1797974271188,0,1. Login /ping,200,OK,BloodVU-2,text,true,,53,0,20,20,https://localhost:18443/ping,0,0,0
+1797974271187,1,2. Echo with extracted vars,200,OK,BloodVU-1,text,true,,76,0,20,20,https://localhost:18443/echo?sid=${sid}&msg=${msg}&user=${user},1,0,0
+1797974271188,0,2. Echo with extracted vars,200,OK,BloodVU-2,text,true,,74,0,20,20,https://localhost:18443/echo?sid=${sid}&msg=${msg}&user=${user},0,0,0
+1797974271162,26,1. Login /ping,200,OK,BloodVU-4,text,true,,53,0,20,20,https://localhost:18443/ping,26,0,0
+1797974271188,0,1. Login /ping,200,OK,BloodVU-1,text,true,,53,0,20,20,https://localhost:18443/ping,0,0,0
+1797974271187,2,1. Login /ping,200,OK,BloodVU-3,text,true,,53,0,20,20,https://localhost:18443/ping,2,0,0
+1797974271188,1,2. Echo with extracted vars,200,OK,BloodVU-5,text,true,,74,0,20,20,https://localhost:18443/echo?sid=${sid}&msg=${msg}&user=${user},1,0,0
+1797974271189,0,2. Echo with extracted vars,200,OK,BloodVU-4,text,true,,76,0,20,20,https://localhost:18443/echo?sid=${sid}&msg=${msg}&user=${user},0,0,0
+1797974271188,1,1. Login /ping,200,OK,BloodVU-2,text,true,,53,0,20,20,https://localhost:18443/ping,1,0,0
+1797974271189,1,2. Echo with extracted vars,200,OK,BloodVU-1,text,true,,78,0,20,20,https://localhost:18443/echo?sid=${sid}&msg=${msg}&user=${user},1,0,0
+1797974271189,1,2. Echo with extracted vars,200,OK,BloodVU-3,text,true,,74,0,20,20,https://localhost:18443/echo?sid=${sid}&msg=${msg}&user=${user},1,0,0
+1797974271190,1,1. Login /ping,200,OK,BloodVU-5,text,true,,53,0,20,20,https://localhost:18443/ping,1,0,0
+1797974271190,1,1. Login /ping,200,OK,BloodVU-4,text,true,,53,0,20,20,https://localhost:18443/ping,1,0,0
+1797974271190,0,2. Echo with extracted vars,200,OK,BloodVU-2,text,true,,78,0,20,20,https://localhost:18443/echo?sid=${sid}&msg=${msg}&user=${user},0,0,0
+1797974271191,0,1. Login /ping,200,OK,BloodVU-1,text,true,,53,0,20,20,https://localhost:18443/ping,0,0,0
+1797974271191,0,1. Login /ping,200,OK,BloodVU-2,text,true,,53,0,20,20,https://localhost:18443/ping,0,0,0
+1797974271192,0,2. Echo with extracted vars,200,OK,BloodVU-1,text,true,,74,0,20,20,https://localhost:18443/echo?sid=${sid}&msg=${msg}&user=${user},0,0,0
+1797974271194,0,1. Login /ping,200,OK,BloodVU-1,text,true,,53,0,20,20,https://localhost:18443/ping,0,0,0
+1797974271197,0,2. Echo with extracted vars,200,OK,BloodVU-1,text,true,,78,0,20,20,https://localhost:18443/echo?sid=${sid}&msg=${msg}&user=${user},0,0,0
+1797974271198,0,1. Login /ping,200,OK,BloodVU-1,text,true,,53,0,20,20,https://localhost:18443/ping,0,0,0
+1797974271200,0,2. Echo with extracted vars,200,OK,BloodVU-1,text,true,,76,0,20,20,https://localhost:18443/echo?sid=${sid}&msg=${msg}&user=${user},0,0,0
+1797974271201,0,1. Login /ping,200,OK,BloodVU-1,text,true,,53,0,20,20,https://localhost:18443/ping,0,0,0
+1797974271202,0,2. Echo with extracted vars,200,OK,BloodVU-1,text,true,,78,0,20,20,https://localhost:18443/echo?sid=${sid}&msg=${msg}&user=${user},0,0,0
+1797974271206,0,1. Login /ping,200,OK,BloodVU-1,text,true,,53,0,20,20,https://localhost:18443/ping,0,0,0
+1797974271206,0,2. Echo with extracted vars,200,OK,BloodVU-1,text,true,,74,0,20,20,https://localhost:18443/echo?sid=${sid}&msg=${msg}&user=${user},0,0,0
+1797974271207,0,1. Login /ping,200,OK,BloodVU-1,text,true,,53,0,20,20,https://localhost:18443/ping,0,0,0

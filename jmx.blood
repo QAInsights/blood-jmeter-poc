@@ -1,0 +1,431 @@
+namespace blood_jmeter
+
+@derive(std.Eq, std.Show)
+pub struct HeaderPair {
+    pub name: str
+    pub value: str
+}
+
+@derive(std.Eq, std.Show)
+pub struct HttpSampler {
+    pub name: str
+    pub protocol: str
+    pub domain: str
+    pub port: u64
+    pub path: str
+    pub method: str
+    pub url: str
+}
+
+@derive(std.Eq, std.Show)
+pub struct CsvConfig {
+    pub filename: str
+    pub var_names: Vec<str>
+    pub ignore_first_line: bool
+}
+
+@derive(std.Eq, std.Show)
+pub struct JsonExtractorCfg {
+    pub ref_name: str
+    pub expr: str
+    pub default_val: str
+}
+
+@derive(std.Eq, std.Show)
+pub struct RegexExtractorCfg {
+    pub ref_name: str
+    pub pattern: str
+    pub group: u64
+    pub default_val: str
+}
+
+@derive(std.Eq, std.Show)
+pub struct TestPlan {
+    pub name: str
+    pub num_threads: u64
+    pub loops: u64
+    pub ramp_time_secs: u64
+    pub target_rps: u64
+    pub samplers: Vec<HttpSampler>
+    pub headers: Vec<HeaderPair>
+    pub assertions: Vec<str>
+    pub csv_configs: Vec<CsvConfig>
+    pub json_extractors: Vec<JsonExtractorCfg>
+    pub regex_extractors: Vec<RegexExtractorCfg>
+}
+
+pub enum JmxError {
+    Xml { msg: str }
+    NoSamplers
+    InvalidNumber { field: str, value: str }
+}
+
+priv fn attr_val(t: xml.Token, buf: [u8], name: str) -> str {
+    if t.attr(buf, name) is .Some(a) {
+        a.value(buf)
+    } else {
+        ""
+    }
+}
+
+priv fn build_url(protocol: str, domain: str, port: u64, path: str) -> str {
+    let proto: str = if protocol.is_empty() { "http" } else { protocol }
+    let clean_path: str = if path.is_empty() {
+        "/"
+    } else if path.starts_with("/") {
+        path.clone()
+    } else {
+        "/$path"
+    }
+    if port == 0 {
+        "$proto://$domain$clean_path"
+    } else {
+        "$proto://$domain:$port$clean_path"
+    }
+}
+
+priv fn parse_u64_or(s: str, fallback: u64) -> u64 {
+    let trimmed = s.trim()
+    if trimmed.is_empty() {
+        return fallback
+    }
+    std.num.parse_u64(trimmed) ?? fallback
+}
+
+priv fn parse_f64_u64_or(s: str, fallback: u64) -> u64 {
+    let trimmed = s.trim()
+    if trimmed.is_empty() {
+        return fallback
+    }
+    let f = try { std.num.parse_f64(trimmed)? } catch { _ => return fallback }
+    if f <= 0.0 { return 0 }
+    f.to_u64()
+}
+
+priv fn parse_template_group(tmpl: str) -> u64 {
+    let t = tmpl.trim()
+    if t.starts_with("$") && t.ends_with("$") && t.len() >= 3 {
+        let inner = t[1..t.len() - 1].clone()
+        return parse_u64_or(inner, 1)
+    }
+    1
+}
+
+priv fn split_csv_names(raw: str) -> Vec<str> {
+    let out: Vec<str> = []
+    if raw.trim().is_empty() {
+        return out
+    }
+    for p in raw.split(",") {
+        let t = p.trim()
+        if !t.is_empty() {
+            out.push(t)
+        }
+    }
+    out
+}
+
+pub fn parse_jmx(src: str) -> TestPlan fails { JmxError } {
+    let scanner = xml.Scanner.new()
+    scanner.push(std.bytes.of_str(src))
+    scanner.finish()
+
+    let plan_name: str = "JMeter Plan"
+    let num_threads: u64 = 1
+    let loops: u64 = 1
+    let ramp_time_secs: u64 = 0
+    let target_rps: u64 = 0
+    let samplers: Vec<HttpSampler> = []
+    let headers: Vec<HeaderPair> = []
+    let assertions: Vec<str> = []
+    let csv_configs: Vec<CsvConfig> = []
+    let json_extractors: Vec<JsonExtractorCfg> = []
+    let regex_extractors: Vec<RegexExtractorCfg> = []
+
+    let in_thread_group: bool = false
+    let in_sampler: bool = false
+    let sampler_enabled: bool = true
+    let cur_sampler_name: str = ""
+    let cur_protocol: str = "http"
+    let cur_domain: str = ""
+    let cur_port: u64 = 0
+    let cur_path: str = "/"
+    let cur_method: str = "GET"
+
+    let in_header_mgr: bool = false
+    let cur_header_name: str = ""
+    let cur_header_val: str = ""
+
+    let in_assertion: bool = false
+    let in_assertion_strings: bool = false
+
+    let in_csv: bool = false
+    let cur_csv_file: str = ""
+    let cur_csv_vars: str = ""
+    let cur_csv_ignore: bool = false
+
+    let in_json_post: bool = false
+    let cur_json_ref: str = ""
+    let cur_json_expr: str = ""
+    let cur_json_def: str = ""
+
+    let in_regex_ext: bool = false
+    let cur_re_ref: str = ""
+    let cur_re_pat: str = ""
+    let cur_re_tmpl: str = "$1$"
+    let cur_re_def: str = ""
+
+    let in_throughput_timer: bool = false
+
+    let cur_prop_name: str = ""
+    let cur_text: str = ""
+    let capture_text: bool = false
+
+    loop {
+        let step = try { scanner.next()? } catch {
+            _ => fail JmxError.Xml { msg: "malformed XML in .jmx" }
+        }
+        match step {
+            .NeedMore | .Eof => break
+            .Token { token } => {
+                let buf = scanner.buffer()
+                match token.kind {
+                    .StartTag | .EmptyTag => {
+                        if token.named(buf, "TestPlan") {
+                            let tn = attr_val(token, buf, "testname")
+                            if !tn.is_empty() {
+                                plan_name = tn
+                            }
+                        } else if token.named(buf, "ThreadGroup") {
+                            in_thread_group = attr_val(token, buf, "enabled") != "false"
+                        } else if token.named(buf, "HTTPSamplerProxy") {
+                            in_sampler = true
+                            sampler_enabled = attr_val(token, buf, "enabled") != "false"
+                            cur_sampler_name = attr_val(token, buf, "testname")
+                            if cur_sampler_name.is_empty() {
+                                cur_sampler_name = "HTTP Request"
+                            }
+                            cur_protocol = "http"
+                            cur_domain = ""
+                            cur_port = 0
+                            cur_path = "/"
+                            cur_method = "GET"
+                        } else if token.named(buf, "HeaderManager") {
+                            in_header_mgr = attr_val(token, buf, "enabled") != "false"
+                        } else if token.named(buf, "ResponseAssertion") {
+                            in_assertion = attr_val(token, buf, "enabled") != "false"
+                        } else if token.named(buf, "CSVDataSet") {
+                            in_csv = attr_val(token, buf, "enabled") != "false"
+                            cur_csv_file = ""
+                            cur_csv_vars = ""
+                            cur_csv_ignore = false
+                        } else if token.named(buf, "JSONPostProcessor") {
+                            in_json_post = attr_val(token, buf, "enabled") != "false"
+                            cur_json_ref = ""
+                            cur_json_expr = ""
+                            cur_json_def = ""
+                        } else if token.named(buf, "RegexExtractor") {
+                            in_regex_ext = attr_val(token, buf, "enabled") != "false"
+                            cur_re_ref = ""
+                            cur_re_pat = ""
+                            cur_re_tmpl = "$1$"
+                            cur_re_def = ""
+                        } else if token.named(buf, "ConstantThroughputTimer") {
+                            in_throughput_timer = attr_val(token, buf, "enabled") != "false"
+                        } else if token.named(buf, "collectionProp") {
+                            let cname = attr_val(token, buf, "name")
+                            if in_assertion && (cname == "Asserion.test_strings" || cname == "Assertion.test_strings") {
+                                in_assertion_strings = true
+                            }
+                        } else if token.named(buf, "stringProp") || token.named(buf, "intProp") || token.named(buf, "longProp") || token.named(buf, "boolProp") || token.named(buf, "doubleProp") || token.named(buf, "value") {
+                            if token.named(buf, "value") {
+                                // <doubleProp><name>throughput</name><value>6000.0</value></doubleProp>
+                                if cur_prop_name == "throughput" {
+                                    cur_text = ""
+                                    capture_text = true
+                                }
+                            } else {
+                                cur_prop_name = attr_val(token, buf, "name")
+                                cur_text = ""
+                                capture_text = true
+                            }
+                        } else if token.named(buf, "name") && in_throughput_timer {
+                            cur_prop_name = ""
+                            cur_text = ""
+                            capture_text = true
+                        }
+                    }
+                    .Text => {
+                        if capture_text {
+                            let decoded = xml.decode(token.content(buf))
+                            cur_text.push(decoded)
+                        }
+                    }
+                    .EndTag => {
+                        if token.named(buf, "name") && in_throughput_timer && capture_text {
+                            cur_prop_name = cur_text.trim()
+                            capture_text = false
+                            cur_text = ""
+                        } else if token.named(buf, "stringProp") || token.named(buf, "intProp") || token.named(buf, "longProp") || token.named(buf, "boolProp") || token.named(buf, "value") {
+                            if capture_text {
+                                let val = cur_text.trim()
+                                if in_thread_group {
+                                    if cur_prop_name == "ThreadGroup.num_threads" {
+                                        num_threads = parse_u64_or(val, num_threads)
+                                    } else if cur_prop_name == "LoopController.loops" {
+                                        loops = parse_u64_or(val, loops)
+                                    } else if cur_prop_name == "ThreadGroup.ramp_time" {
+                                        ramp_time_secs = parse_u64_or(val, ramp_time_secs)
+                                    }
+                                }
+                                if in_sampler && sampler_enabled {
+                                    if cur_prop_name == "HTTPSampler.protocol" && !val.is_empty() {
+                                        cur_protocol = val.clone()
+                                    } else if cur_prop_name == "HTTPSampler.domain" {
+                                        cur_domain = val.clone()
+                                    } else if cur_prop_name == "HTTPSampler.port" {
+                                        cur_port = parse_u64_or(val, 0)
+                                    } else if cur_prop_name == "HTTPSampler.path" {
+                                        cur_path = val.clone()
+                                    } else if cur_prop_name == "HTTPSampler.method" && !val.is_empty() {
+                                        cur_method = val.clone()
+                                    }
+                                }
+                                if in_header_mgr {
+                                    if cur_prop_name == "Header.name" {
+                                        cur_header_name = val.clone()
+                                    } else if cur_prop_name == "Header.value" {
+                                        cur_header_val = val.clone()
+                                    }
+                                }
+                                if in_assertion && in_assertion_strings && !val.is_empty() {
+                                    assertions.push(val.clone())
+                                }
+                                if in_csv {
+                                    if cur_prop_name == "filename" {
+                                        cur_csv_file = val.clone()
+                                    } else if cur_prop_name == "variableNames" {
+                                        cur_csv_vars = val.clone()
+                                    } else if cur_prop_name == "ignoreFirstLine" {
+                                        cur_csv_ignore = val == "true"
+                                    }
+                                }
+                                if in_json_post {
+                                    if cur_prop_name == "JSONPostProcessor.referenceNames" {
+                                        cur_json_ref = val.clone()
+                                    } else if cur_prop_name == "JSONPostProcessor.jsonPathExprs" {
+                                        cur_json_expr = val.clone()
+                                    } else if cur_prop_name == "JSONPostProcessor.defaultValues" {
+                                        cur_json_def = val.clone()
+                                    }
+                                }
+                                if in_regex_ext {
+                                    if cur_prop_name == "RegexExtractor.refname" {
+                                        cur_re_ref = val.clone()
+                                    } else if cur_prop_name == "RegexExtractor.regex" {
+                                        cur_re_pat = val.clone()
+                                    } else if cur_prop_name == "RegexExtractor.template" {
+                                        cur_re_tmpl = val.clone()
+                                    } else if cur_prop_name == "RegexExtractor.default" {
+                                        cur_re_def = val.clone()
+                                    }
+                                }
+                                if in_throughput_timer && cur_prop_name == "throughput" {
+                                    let per_min = parse_f64_u64_or(val, 0)
+                                    if per_min > 0 {
+                                        let rps = per_min / 60
+                                        target_rps = if rps > 0 { rps } else { 1 }
+                                    }
+                                }
+                            }
+                            capture_text = false
+                            cur_prop_name = ""
+                            cur_text = ""
+                        } else if token.named(buf, "elementProp") {
+                            if in_header_mgr && !cur_header_name.is_empty() {
+                                headers.push(HeaderPair {
+                                    name: cur_header_name.clone()
+                                    value: cur_header_val.clone()
+                                })
+                                cur_header_name = ""
+                                cur_header_val = ""
+                            }
+                        } else if token.named(buf, "collectionProp") {
+                            in_assertion_strings = false
+                        } else if token.named(buf, "ThreadGroup") {
+                            in_thread_group = false
+                        } else if token.named(buf, "HTTPSamplerProxy") {
+                            if in_sampler && sampler_enabled && !cur_domain.is_empty() {
+                                let url = build_url(cur_protocol, cur_domain, cur_port, cur_path)
+                                samplers.push(HttpSampler {
+                                    name: cur_sampler_name.clone()
+                                    protocol: cur_protocol.clone()
+                                    domain: cur_domain.clone()
+                                    port: cur_port
+                                    path: cur_path.clone()
+                                    method: cur_method.clone()
+                                    url: url
+                                })
+                            }
+                            in_sampler = false
+                        } else if token.named(buf, "HeaderManager") {
+                            in_header_mgr = false
+                        } else if token.named(buf, "ResponseAssertion") {
+                            in_assertion = false
+                            in_assertion_strings = false
+                        } else if token.named(buf, "CSVDataSet") {
+                            if in_csv && !cur_csv_file.is_empty() {
+                                csv_configs.push(CsvConfig {
+                                    filename: cur_csv_file.clone()
+                                    var_names: split_csv_names(cur_csv_vars)
+                                    ignore_first_line: cur_csv_ignore
+                                })
+                            }
+                            in_csv = false
+                        } else if token.named(buf, "JSONPostProcessor") {
+                            if in_json_post && !cur_json_ref.is_empty() && !cur_json_expr.is_empty() {
+                                json_extractors.push(JsonExtractorCfg {
+                                    ref_name: cur_json_ref.clone()
+                                    expr: cur_json_expr.clone()
+                                    default_val: cur_json_def.clone()
+                                })
+                            }
+                            in_json_post = false
+                        } else if token.named(buf, "RegexExtractor") {
+                            if in_regex_ext && !cur_re_ref.is_empty() && !cur_re_pat.is_empty() {
+                                regex_extractors.push(RegexExtractorCfg {
+                                    ref_name: cur_re_ref.clone()
+                                    pattern: cur_re_pat.clone()
+                                    group: parse_template_group(cur_re_tmpl)
+                                    default_val: cur_re_def.clone()
+                                })
+                            }
+                            in_regex_ext = false
+                        } else if token.named(buf, "ConstantThroughputTimer") {
+                            in_throughput_timer = false
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    if samplers.is_empty() {
+        fail JmxError.NoSamplers
+    }
+
+    TestPlan {
+        name: plan_name
+        num_threads: num_threads
+        loops: loops
+        ramp_time_secs: ramp_time_secs
+        target_rps: target_rps
+        samplers: samplers
+        headers: headers
+        assertions: assertions
+        csv_configs: csv_configs
+        json_extractors: json_extractors
+        regex_extractors: regex_extractors
+    }
+}

@@ -1,0 +1,14 @@
+.blood/
+*.exe
+*.dll
+*.pdb
+*.lib
+*.exp
+*.o
+*.obj
+/blood_jmeter
+/blood-jmeter
+certs/
+jmeter.log
+*.jtl
+!results/sample_*.jtl

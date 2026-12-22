@@ -1,0 +1,34 @@
+namespace blood_jmeter
+
+test "loads CSV dataset with header row" {
+    let csv_bytes = std.bytes.of_str("user,token\nalice,tok1\nbob,tok2\n")
+    let ds = load_csv_dataset(csv_bytes, [], false)
+    assert ds.var_names.len() == 2
+    assert ds.var_names[0] == "user"
+    assert ds.var_names[1] == "token"
+    assert ds.rows.len() == 2
+    assert ds.rows[0][0] == "alice"
+    assert ds.rows[1][1] == "tok2"
+}
+
+test "interpolates JMeter style variables" {
+    let vars: Map<str, str> = Map.new()
+    vars.insert("user", "alice")
+    vars.insert("id", "42")
+    let out = interpolate(r"http://127.0.0.1:18080/users/${user}?id=${id}&keep=${missing}", vars)
+    assert out == r"http://127.0.0.1:18080/users/alice?id=42&keep=${missing}"
+}
+
+test "extracts JSONPath fields and array elements" {
+    let json = std.bytes.of_str("{\"status\":\"ok\",\"user\":{\"id\":42},\"items\":[{\"name\":\"wand\"}]}")
+    assert extract_json_path(json, "$.status") == .Some("ok")
+    assert extract_json_path(json, "$.user.id") == .Some("42")
+    assert extract_json_path(json, "$.items[0].name") == .Some("wand")
+    assert extract_json_path(json, "$.nope") == .None
+}
+
+test "extracts regex capture group" {
+    let body = "session=abc123; status=ok"
+    assert extract_regex(body, "session=([a-z0-9]+)", 1) == .Some("abc123")
+    assert extract_regex(body, "missing=([0-9]+)", 1) == .None
+}

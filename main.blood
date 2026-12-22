@@ -1,0 +1,123 @@
+namespace blood_jmeter
+
+priv fn fmt_f2(v: f64) -> str {
+    let scaled: i64 = (v * 100.0 + 0.5).to_i64()
+    let whole = scaled / 100
+    let frac = scaled % 100
+    let frac_s = if frac < 10 { "0$frac" } else { "$frac" }
+    "$whole.$frac_s"
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.tasks.PoolTasks, http.DnsLookup } {
+        let args = std.os.args()
+        if args.len() < 1 {
+            std.sys.Stdio.eprintln("usage: blood-jmeter <plan.jmx> [--jtl out.jtl] [--threads N] [--loops N] [--workers N] [--rps N] [--ca-cert path.pem]")
+            return 2
+        }
+
+        let jmx_path = args[0].clone()
+        let jtl_path: str = ""
+        let ca_cert_path: str = ""
+        let override_threads: u64 = 0
+        let override_loops: u64 = 0
+        let override_rps: u64 = 0
+        let workers: u64 = 0
+
+        let i: u64 = 1
+        while i < args.len() {
+            let a = args[i]
+            if a == "--jtl" && i + 1 < args.len() {
+                jtl_path = args[i + 1].clone()
+                i += 2
+            } else if a == "--ca-cert" && i + 1 < args.len() {
+                ca_cert_path = args[i + 1].clone()
+                i += 2
+            } else if a == "--threads" && i + 1 < args.len() {
+                override_threads = std.num.parse_u64(args[i + 1]) ?? 0
+                i += 2
+            } else if a == "--loops" && i + 1 < args.len() {
+                override_loops = std.num.parse_u64(args[i + 1]) ?? 0
+                i += 2
+            } else if a == "--rps" && i + 1 < args.len() {
+                override_rps = std.num.parse_u64(args[i + 1]) ?? 0
+                i += 2
+            } else if a == "--workers" && i + 1 < args.len() {
+                workers = std.num.parse_u64(args[i + 1]) ?? 0
+                i += 2
+            } else {
+                i += 1
+            }
+        }
+
+        let jmx_text = try { std.sys.Fs.read_text(jmx_path)? } catch {
+            _ => {
+                std.sys.Stdio.eprintln("error: could not read $jmx_path")
+                return 1
+            }
+        }
+
+        let plan = try { parse_jmx(jmx_text)? } catch {
+            JmxError.Xml { msg } => {
+                std.sys.Stdio.eprintln("error: $msg")
+                return 1
+            }
+            JmxError.NoSamplers => {
+                std.sys.Stdio.eprintln("error: no enabled HTTPSamplerProxy found in $jmx_path")
+                return 1
+            }
+            JmxError.InvalidNumber { field, value } => {
+                std.sys.Stdio.eprintln("error: invalid number for $field: $value")
+                return 1
+            }
+        }
+
+        if override_threads > 0 {
+            plan.num_threads = override_threads
+        }
+        if override_loops > 0 {
+            plan.loops = override_loops
+        }
+        if override_rps > 0 {
+            plan.target_rps = override_rps
+        }
+
+        let used_workers = if workers > 0 { workers } else { std.tasks.Tasks.width() }
+        let header = "blood-jmeter | plan=\"${plan.name}\" vus=${plan.num_threads} loops=${plan.loops} samplers=${plan.samplers.len()} workers=${used_workers} rps_cap=${plan.target_rps}\n"
+        let _ = try { std.sys.Stdio.write_out(header)? } catch { _ => () }
+
+        let summary = try {
+            run_plan(RunConfig {
+                plan: move plan
+                workers: workers
+                jtl_path: jtl_path.clone()
+                ca_cert_path: ca_cert_path.clone()
+            })?
+        } catch {
+            RunError.Io { msg } => {
+                std.sys.Stdio.eprintln("run io error: $msg")
+                return 1
+            }
+            RunError.Sketch { msg } => {
+                std.sys.Stdio.eprintln("run sketch error: $msg")
+                return 1
+            }
+            RunError.Http { msg } => {
+                std.sys.Stdio.eprintln("run http error: $msg")
+                return 1
+            }
+            RunError.Tls { msg } => {
+                std.sys.Stdio.eprintln("run tls error: $msg")
+                return 1
+            }
+        }
+
+        let secs = summary.elapsed_ns.to_f64() / 1_000_000_000.0
+        let rps = if secs > 0.0 { summary.total_samples.to_f64() / secs } else { 0.0 }
+        let out = "samples=${summary.total_samples} ok=${summary.ok_samples} err=${summary.err_samples} bytes=${summary.total_bytes} extracted=${summary.extracted_count}\n"
+        out.push("elapsed=${fmt_f2(secs)}s throughput=${fmt_f2(rps)} req/s dials=${summary.dials} reuses=${summary.reuses}\n")
+        out.push("latency_ms: min=${fmt_f2(summary.min_ms)} avg=${fmt_f2(summary.avg_ms)} p50=${fmt_f2(summary.p50_ms)} p90=${fmt_f2(summary.p90_ms)} p95=${fmt_f2(summary.p95_ms)} p99=${fmt_f2(summary.p99_ms)} max=${fmt_f2(summary.max_ms)}\n")
+        let _ = try { std.sys.Stdio.write_out(out)? } catch { _ => () }
+        0
+    }
+}
