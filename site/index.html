@@ -53,13 +53,31 @@
       <div class="bs-page">
         <nav class="bs-topnav" aria-label="Primary">
           <span>oximeter.qainsights.com</span>
-          <div class="bs-topnav-links">
-            <a href="#bench">benchmarks</a>
-            <a href="#jmx">.jmx &rarr; .jtl</a>
-            <a href="#arch">reactors</a>
-            <a href="#elements">elements</a>
-            <a href="#cli">cli</a>
-            <a class="bs-nav-accent" href="https://github.com/QAInsights/oximeter">github</a>
+          <div class="bs-topnav-right">
+            <div class="bs-topnav-links">
+              <a href="#bench">benchmarks</a>
+              <a href="#jmx">.jmx &rarr; .jtl</a>
+              <a href="#arch">reactors</a>
+              <a href="#elements">elements</a>
+              <a href="#cli">cli</a>
+              <a class="bs-nav-accent" href="https://github.com/QAInsights/oximeter">github</a>
+            </div>
+            <details class="bs-projects" data-projects-menu>
+              <summary>projects <span class="bs-projects-caret" aria-hidden="true">&#9662;</span></summary>
+              <div class="bs-projects-panel" data-projects-list></div>
+            </details>
+            <button id="sound-toggle" type="button" class="bs-sound-icon-btn" data-sfx-custom aria-pressed="false" aria-label="Mute UI sound effects" title="Sound on (click to mute)">
+              <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                <path d="M11 5 6 9H2v6h4l5 4V5Z"/>
+                <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+                <path d="M19 5a10 10 0 0 1 0 14"/>
+              </svg>
+              <svg class="icon-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                <path d="M11 5 6 9H2v6h4l5 4V5Z"/>
+                <path d="m22 9-6 6"/>
+                <path d="m16 9 6 6"/>
+              </svg>
+            </button>
           </div>
         </nav>
 
@@ -290,6 +308,10 @@
             <span>OXIMETER</span>
           </div>
           <div class="bs-footer-links">
+            <details class="bs-projects is-up" data-projects-menu>
+              <summary>projects <span class="bs-projects-caret" aria-hidden="true">&#9662;</span></summary>
+              <div class="bs-projects-panel" data-projects-list></div>
+            </details>
             <a href="https://qainsights.com/">QAInsights</a>
             <a href="https://qainsights.com/jmeter-blood-runtime-benchmark/">Article</a>
             <a href="https://github.com/QAInsights/oximeter">GitHub</a>
@@ -298,12 +320,6 @@
           </div>
         </footer>
       </div>
-    </div>
-    <div class="bs-corner">
-      <button id="sound-toggle" type="button" class="bs-sound-btn" data-sfx-custom aria-pressed="false" aria-label="Toggle UI sound effects">
-        <span class="bs-sound-dot" aria-hidden="true"></span>
-        <span id="sound-label">sound on</span>
-      </button>
     </div>
   </div>
   <script type="module" src="./app.js"></script>

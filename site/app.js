@@ -336,16 +336,65 @@ function copyText(text, btn) {
   render();
 })();
 
-// 6. Tactile UI SFX + corner mute toggle + clickable Oximeter pulse drop
+// 6. Projects dropdown menus (top nav + footer)
+const QAINSIGHTS_PROJECTS = [
+  { name: "Oximeter", host: "oximeter.qainsights.com", url: "https://oximeter.qainsights.com/", current: true },
+  { name: "QAInsights", host: "qainsights.com", url: "https://qainsights.com/" },
+  { name: "JMeter.AI (Feather Wand)", host: "jmeter.ai", url: "https://jmeter.ai/" },
+  { name: "PerfAtlas (JMeter Plugins)", host: "plugins.jmeter.ai", url: "https://plugins.jmeter.ai/" },
+  { name: "Performance Testing Tools", host: "perf.jmeter.ai", url: "https://perf.jmeter.ai/" },
+  { name: "JMeter.AI Docs", host: "docs.jmeter.ai", url: "https://docs.jmeter.ai/" },
+  { name: "p95 Bench", host: "p95.qainsights.com", url: "https://p95.qainsights.com/" },
+  { name: "Guess the Speed", host: "guessthespeed.com", url: "https://guessthespeed.com/" },
+  { name: "Awesome AI Tools", host: "ai.dosa.dev", url: "https://ai.dosa.dev/" },
+  { name: "Achu", host: "achu.app", url: "https://achu.app/" },
+  { name: "Robo Mascots", host: "robots.dosa.dev", url: "https://robots.dosa.dev/" },
+  { name: "Quick Links", host: "dosa.dev/quicklinks", url: "https://dosa.dev/quicklinks" },
+  { name: "Prompticon", host: "github.com/QAInsights", url: "https://github.com/QAInsights/prompticon" },
+];
+
+(function initProjectsMenus() {
+  const html = QAINSIGHTS_PROJECTS.map(
+    (p) => `<a href="${p.url}"${p.current ? ' class="is-current"' : ""}><strong>${p.name}</strong><span>${p.host}</span></a>`
+  ).join("");
+  document.querySelectorAll("[data-projects-list]").forEach((el) => {
+    el.innerHTML = html;
+  });
+
+  const menus = [...document.querySelectorAll("[data-projects-menu]")];
+  menus.forEach((menu) => {
+    menu.addEventListener("toggle", () => {
+      if (menu.open) {
+        playSfx("tick");
+        menus.forEach((other) => {
+          if (other !== menu) other.open = false;
+        });
+      }
+    });
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!(e.target instanceof Element)) return;
+    menus.forEach((menu) => {
+      if (menu.open && !menu.contains(e.target)) menu.open = false;
+    });
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") menus.forEach((m) => (m.open = false));
+  });
+})();
+
+// 7. Tactile UI SFX + top-right speaker icon + clickable Oximeter pulse logo
 (function initSound() {
   attachGlobalClicks();
 
   const soundBtn = document.getElementById("sound-toggle");
-  const soundLabel = document.getElementById("sound-label");
   function syncSoundBtn() {
     const m = isMuted();
     soundBtn.setAttribute("aria-pressed", String(m));
-    soundLabel.textContent = m ? "sound off" : "sound on";
+    soundBtn.setAttribute("aria-label", m ? "Unmute UI sound effects" : "Mute UI sound effects");
+    soundBtn.setAttribute("title", m ? "Sound off (click to unmute)" : "Sound on (click to mute)");
   }
   soundBtn.addEventListener("click", () => {
     toggleMuted();
