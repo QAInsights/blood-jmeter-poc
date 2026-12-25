@@ -1,7 +1,7 @@
 Package {
-    name: "blood_jmeter"
+    name: "oximeter"
     version: "0.1.0"
-    entry: "blood_jmeter.main"
+    entry: "oximeter.main"
     deps: [
         Dep { name: "xml", source: .Blood }
         Dep { name: "sketch", source: .Blood }

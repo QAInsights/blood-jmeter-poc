@@ -1,4 +1,4 @@
-namespace blood_jmeter
+namespace oximeter
 
 pub struct RunConfig {
     pub plan: TestPlan

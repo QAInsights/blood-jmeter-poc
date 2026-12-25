@@ -1,4 +1,4 @@
-namespace blood_jmeter
+namespace oximeter
 
 priv fn fmt_f2(v: f64) -> str {
     let scaled: i64 = (v * 100.0 + 0.5).to_i64()
@@ -12,7 +12,7 @@ pub fn main() -> u8 {
     provide { std.sys.Host, std.tasks.PoolTasks, http.DnsLookup } {
         let args = std.os.args()
         if args.len() < 1 {
-            std.sys.Stdio.eprintln("usage: blood-jmeter <plan.jmx> [--jtl out.jtl] [--threads N] [--loops N] [--workers N] [--rps N] [--ca-cert path.pem]")
+            std.sys.Stdio.eprintln("usage: oximeter <plan.jmx> [--jtl out.jtl] [--threads N] [--loops N] [--workers N] [--rps N] [--ca-cert path.pem]")
             return 2
         }
 
@@ -83,7 +83,7 @@ pub fn main() -> u8 {
         }
 
         let used_workers = if workers > 0 { workers } else { std.tasks.Tasks.width() }
-        let header = "blood-jmeter | plan=\"${plan.name}\" vus=${plan.num_threads} loops=${plan.loops} samplers=${plan.samplers.len()} workers=${used_workers} rps_cap=${plan.target_rps}\n"
+        let header = "oximeter | plan=\"${plan.name}\" vus=${plan.num_threads} loops=${plan.loops} samplers=${plan.samplers.len()} workers=${used_workers} rps_cap=${plan.target_rps}\n"
         let _ = try { std.sys.Stdio.write_out(header)? } catch { _ => () }
 
         let summary = try {

@@ -6,6 +6,7 @@
 *.exp
 *.o
 *.obj
+/oximeter
 /blood_jmeter
 /blood-jmeter
 certs/

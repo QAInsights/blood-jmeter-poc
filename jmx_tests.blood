@@ -1,4 +1,4 @@
-namespace blood_jmeter
+namespace oximeter
 
 test "parses JMeter 5.6.3 jmx plan with CSV, extractors, and throughput timer" {
     let xml_doc = """

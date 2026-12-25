@@ -1,4 +1,4 @@
-namespace blood_jmeter
+namespace oximeter
 
 test "loads CSV dataset with header row" {
     let csv_bytes = std.bytes.of_str("user,token\nalice,tok1\nbob,tok2\n")

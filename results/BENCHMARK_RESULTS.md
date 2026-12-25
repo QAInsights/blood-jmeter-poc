@@ -1,4 +1,4 @@
-# Benchmark Results — `blood-jmeter-poc` vs. k6 v2.4.0 vs. Apache JMeter 5.6.3
+# Benchmark Results — `Oximeter` (Blood) vs. k6 v2.4.0 vs. Apache JMeter 5.6.3
 
 ## Test Environment
 

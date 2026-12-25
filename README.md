@@ -1,12 +1,12 @@
-# blood-jmeter-poc
+# Oximeter
 
-Proof-of-concept **JMeter `.jmx` load-test runner** written in [Blood](https://github.com/anomalyco/blood).
+**Oximeter** is a proof-of-concept **JMeter `.jmx` load-test runner** written in [Blood](https://github.com/anomalyco/blood) to measure your system's vitals under load.
 
 Standard Apache JMeter `.jmx` test plans stay the input, standard `.jtl` CSV stays the output, and Blood replaces the JVM as the execution runtime using worker-sharded, non-blocking HTTP/TLS reactors (`http.ClientReactorCore`) instead of 1 OS thread per virtual user.
 
 ## Why this POC?
 
-| Dimension | Apache JMeter (JVM) | `blood-jmeter` POC (Blood) |
+| Dimension | Apache JMeter (JVM) | `oximeter` (Blood) |
 |---|---|---|
 | Input / Output | `.jmx` -> `.jtl` | `.jmx` -> `.jtl` (compatible CSV columns) |
 | Concurrency model | 1 OS thread per virtual user (blocking I/O) | `std.tasks.PoolTasks` (thread-per-core workers) driving non-blocking `http.ClientReactorCore` |
@@ -82,13 +82,13 @@ Full methodology, KLL vs. JTL percentiles, and sample `.jtl` artifacts live in [
 ```bash
 blood check
 blood test
-blood build blood_jmeter.main -o blood-jmeter
+blood build oximeter.main -o oximeter
 ```
 
 ### Usage
 
 ```text
-usage: blood-jmeter <plan.jmx> [--jtl out.jtl] [--threads N] [--loops N] [--workers N] [--rps N] [--ca-cert path.pem]
+usage: oximeter <plan.jmx> [--jtl out.jtl] [--threads N] [--loops N] [--workers N] [--rps N] [--ca-cert path.pem]
 ```
 
 ### Run Locally
@@ -96,17 +96,17 @@ usage: blood-jmeter <plan.jmx> [--jtl out.jtl] [--threads N] [--loops N] [--work
 ```bash
 # 1. Plain HTTP benchmark (Blood & k6)
 node bench_server.mjs &
-./blood-jmeter bench.jmx --jtl out_http.jtl --workers 4
+./oximeter bench.jmx --jtl out_http.jtl --workers 4
 k6 run -e VUS=50 -e ITERS=1000 k6/bench_http.js
 
 # 2. Generate local CA & localhost cert, then run HTTPS (TLS 1.3)
 ./scripts/gen-certs.sh
 node bench_https_server.mjs &
-./blood-jmeter bench_https.jmx --ca-cert certs/ca.crt --jtl out_https.jtl --workers 4
+./oximeter bench_https.jmx --ca-cert certs/ca.crt --jtl out_https.jtl --workers 4
 SSL_CERT_FILE="$PWD/certs/ca.crt" k6 run -e VUS=50 -e ITERS=1000 k6/bench_https.js
 
 # 3. Run dynamic plan (CSV + JSON/Regex extractors + 5,000 RPS cap over TLS 1.3)
-./blood-jmeter bench_dynamic.jmx --ca-cert certs/ca.crt --jtl out_dyn.jtl --workers 4
+./oximeter bench_dynamic.jmx --ca-cert certs/ca.crt --jtl out_dyn.jtl --workers 4
 SSL_CERT_FILE="$PWD/certs/ca.crt" k6 run --rps 5000 k6/bench_dynamic.js
 
 # Or run the full 3-way benchmark suite (set JMETER_BIN / K6_BIN if not on PATH)
