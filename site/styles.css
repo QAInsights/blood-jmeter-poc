@@ -938,3 +938,59 @@ a.bs-stamp:active {
 .bs-footer-links a:hover {
   color: var(--bs-red-hi);
 }
+
+/* Corner sound toggle matching blood-lang.org (.bs-corner) */
+.bs-corner {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 50;
+}
+
+.bs-sound-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid #343230;
+  background: rgba(15, 14, 14, 0.92);
+  color: #e6e4e0;
+  font-family: var(--bs-text);
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.bs-sound-btn:hover {
+  border-color: var(--bs-red);
+  color: #fff;
+}
+
+.bs-sound-btn[aria-pressed="true"] {
+  color: var(--bs-ink-3);
+}
+
+.bs-sound-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--bs-red);
+  box-shadow: 0 0 8px rgba(220, 31, 58, 0.7);
+}
+
+.bs-sound-btn[aria-pressed="true"] .bs-sound-dot {
+  background: #444;
+  box-shadow: none;
+}
+
+.bs-drop-mark {
+  cursor: pointer;
+  transition: transform 0.16s ease;
+}
+
+.bs-drop-mark:active {
+  transform: scale(0.95);
+}

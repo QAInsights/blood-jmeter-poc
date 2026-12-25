@@ -1,3 +1,5 @@
+import { attachGlobalClicks, isMuted, playSfx, toggleMuted } from "./sfx.js";
+
 const REPO_URL = "https://github.com/QAInsights/oximeter";
 
 const INSTALL_MODES = {
@@ -148,6 +150,7 @@ const ARCH_PRESETS = {
 };
 
 function copyText(text, btn) {
+  playSfx("copy");
   navigator.clipboard?.writeText(text).catch(() => {});
   const hint = btn.querySelector(".bs-copy");
   if (!hint) return;
@@ -234,6 +237,7 @@ function copyText(text, btn) {
     if (rect.bottom < 0 || rect.top > window.innerHeight) return;
     const idx = tabs.findIndex((t) => t.dataset.benchTab === current);
     const next = (idx + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+    playSfx("tab");
     render(tabs[next].dataset.benchTab);
   });
   render("http");
@@ -330,4 +334,27 @@ function copyText(text, btn) {
   [planSel, workersIn, jtlChk, rpsChk].forEach((el) => el.addEventListener("input", render));
   outBtn.addEventListener("click", () => copyText(outBtn.dataset.cmd, outBtn));
   render();
+})();
+
+// 6. Tactile UI SFX + corner mute toggle + clickable Oximeter pulse drop
+(function initSound() {
+  attachGlobalClicks();
+
+  const soundBtn = document.getElementById("sound-toggle");
+  const soundLabel = document.getElementById("sound-label");
+  function syncSoundBtn() {
+    const m = isMuted();
+    soundBtn.setAttribute("aria-pressed", String(m));
+    soundLabel.textContent = m ? "sound off" : "sound on";
+  }
+  soundBtn.addEventListener("click", () => {
+    toggleMuted();
+    syncSoundBtn();
+  });
+  syncSoundBtn();
+
+  const drop = document.getElementById("oximeter-drop");
+  if (drop) {
+    drop.addEventListener("click", () => playSfx("pulse"));
+  }
 })();

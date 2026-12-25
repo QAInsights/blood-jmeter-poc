@@ -66,7 +66,7 @@
         <!-- HERO -->
         <header id="top" class="bs-hero">
           <div class="bs-masthead">
-            <svg class="bs-drop-mark" viewBox="354 297.48 316 450.54" fill="currentColor" aria-hidden="true">
+            <svg id="oximeter-drop" class="bs-drop-mark" role="button" tabindex="0" aria-label="Play Oximeter pulse sound" viewBox="354 297.48 316 450.54" fill="currentColor">
               <path d="M 494.75 307.36 A 20 20 0 0 1 529.25 307.36 L 648.24 510 A 158 158 0 1 1 375.76 510 Z"/>
               <path d="M402 585 h52 l24 -64 l34 114 l28 -80 l20 30 h58" fill="none" stroke="#0a0a0a" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
@@ -89,7 +89,7 @@
                 <button type="button" role="tab" aria-selected="true" data-install-tab="agent">agent</button>
                 <button type="button" role="tab" aria-selected="false" data-install-tab="terminal">terminal</button>
               </div>
-              <button id="install-cmd" type="button" class="start-command" aria-label="Copy setup command">
+              <button id="install-cmd" type="button" class="start-command" data-sfx-custom aria-label="Copy setup command">
                 <span id="install-lines" class="start-lines"></span>
                 <span class="bs-copy">copy</span>
               </button>
@@ -266,7 +266,7 @@
                 <label><input id="cli-jtl" type="checkbox" checked> write .jtl</label>
                 <label><input id="cli-rps" type="checkbox"> override --rps 5000</label>
               </div>
-              <button id="cli-output" type="button" class="start-command" aria-label="Copy generated oximeter command">
+              <button id="cli-output" type="button" class="start-command" data-sfx-custom aria-label="Copy generated oximeter command">
                 <span id="cli-output-lines" class="start-lines"></span>
                 <span class="bs-copy">copy</span>
               </button>
@@ -290,6 +290,12 @@
           </div>
         </footer>
       </div>
+    </div>
+    <div class="bs-corner">
+      <button id="sound-toggle" type="button" class="bs-sound-btn" data-sfx-custom aria-pressed="false" aria-label="Toggle UI sound effects">
+        <span class="bs-sound-dot" aria-hidden="true"></span>
+        <span id="sound-label">sound on</span>
+      </button>
     </div>
   </div>
   <script type="module" src="./app.js"></script>
