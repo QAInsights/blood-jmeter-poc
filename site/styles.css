@@ -228,7 +228,7 @@ html, body {
 }
 
 .bs-drop-mark {
-  width: clamp(44px, 7.6vw, 94px);
+  width: clamp(56px, 9.8vw, 124px);
   height: auto;
   color: var(--bs-red);
   flex: none;

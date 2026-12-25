@@ -66,9 +66,15 @@
         <!-- HERO -->
         <header id="top" class="bs-hero">
           <div class="bs-masthead">
-            <svg id="oximeter-drop" class="bs-drop-mark" role="button" tabindex="0" aria-label="Play Oximeter pulse sound" viewBox="354 297.48 316 450.54" fill="currentColor">
-              <path d="M 494.75 307.36 A 20 20 0 0 1 529.25 307.36 L 648.24 510 A 158 158 0 1 1 375.76 510 Z"/>
-              <path d="M402 585 h52 l24 -64 l34 114 l28 -80 l20 30 h58" fill="none" stroke="#0a0a0a" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+            <svg id="oximeter-drop" class="bs-drop-mark" role="button" tabindex="0" aria-label="Play Oximeter pulse sound" viewBox="0 0 120 120" fill="none">
+              <!-- Split pulse-oximeter dial ring (original geometric mark, distinct from Blood's drop) -->
+              <path d="M22 46 A40 40 0 1 1 98 46" stroke="currentColor" stroke-width="11" stroke-linecap="square"/>
+              <path d="M98 74 A40 40 0 1 1 22 74" stroke="currentColor" stroke-width="11" stroke-linecap="square"/>
+              <!-- Precision gauge ticks -->
+              <path d="M60 8 V16 M60 104 V112 M18 24 L24 30 M102 24 L96 30" stroke="currentColor" stroke-width="4" stroke-linecap="square" opacity="0.55"/>
+              <!-- Live ECG / throughput spike cutting through the dial -->
+              <path d="M8 63 H32 L43 34 L56 88 L69 48 L78 63 H112" stroke="#ffffff" stroke-width="8" stroke-linecap="square" stroke-linejoin="miter"/>
+              <circle cx="96" cy="24" r="6" fill="#ff4258"/>
             </svg>
             <p class="bs-wordmark-text" aria-hidden="true">OXIMETER</p>
           </div>
@@ -276,8 +282,10 @@
 
         <footer class="bs-footer">
           <div class="bs-footer-brand">
-            <svg width="14" height="20" viewBox="354 297.48 316 450.54" fill="#dc1f3a" aria-hidden="true">
-              <path d="M 494.75 307.36 A 20 20 0 0 1 529.25 307.36 L 648.24 510 A 158 158 0 1 1 375.76 510 Z"/>
+            <svg width="20" height="20" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <path d="M12 24 A21 21 0 1 1 52 24" stroke="#dc1f3a" stroke-width="6" stroke-linecap="square"/>
+              <path d="M52 40 A21 21 0 1 1 12 40" stroke="#dc1f3a" stroke-width="6" stroke-linecap="square"/>
+              <path d="M7 34 h13 l5.5-14 6.5 25 6-17 4.5 6 H57" stroke="#ffffff" stroke-width="5" stroke-linecap="square" stroke-linejoin="miter"/>
             </svg>
             <span>OXIMETER</span>
           </div>
