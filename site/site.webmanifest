@@ -1,0 +1,28 @@
+{
+  "name": "Oximeter — Native Blood JMeter .jmx Runner",
+  "short_name": "Oximeter",
+  "description": "Run standard Apache JMeter .jmx load-test plans on a native Blood runtime without the JVM. 235k req/s on HTTP, 57k req/s on TLS 1.3, under 30 MB peak RSS.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0a0a0a",
+  "theme_color": "#dc1f3a",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

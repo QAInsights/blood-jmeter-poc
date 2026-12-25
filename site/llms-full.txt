@@ -1,0 +1,52 @@
+# Oximeter — Full Technical Reference (llms-full.txt)
+
+> Oximeter is an open-source, MIT-licensed Apache JMeter `.jmx` load-test runner written in the Blood systems language by NaveenKumar Namachivayam (QAInsights). It executes standard `.jmx` HTTP/HTTPS test plans natively without the JVM and writes JMeter-compatible `.jtl` CSV output.
+
+- Official Site: https://oximeter.qainsights.com/
+- GitHub Repository: https://github.com/QAInsights/oximeter
+- Benchmark Article: https://qainsights.com/jmeter-blood-runtime-benchmark/
+- Runtime Language: Blood (https://blood-lang.org/)
+- Author / Organization: QAInsights (https://qainsights.com/)
+- License: MIT
+
+## Architecture
+
+Traditional Apache JMeter maps one JVM OS thread per virtual user (VU) with blocking I/O, incurring high heap usage and G1GC tail-latency jitter at high concurrency. Oximeter replaces the JVM runtime while preserving `.jmx` input and `.jtl` output:
+
+1. **Streaming XML `.jmx` parser (`jmx.blood`):** Uses Blood's `pkg/xml` to parse `TestPlan`, `ThreadGroup`, `LoopController`, `HTTPSamplerProxy`, `HeaderManager`, `ResponseAssertion`, `CSVDataSet`, `JSONPostProcessor`, `RegexExtractor`, and `ConstantThroughputTimer`.
+2. **Worker-sharded non-blocking HTTP/TLS reactors (`runner.blood`):** Shards virtual users across a fixed `std.tasks.PoolTasks` worker pool (4 workers in benchmarks), where each worker drives its own `http.ClientReactorCore` with HTTP/1.1 keep-alive pooling and optional custom CA verification via `tls.TrustStore.from_pem` (`--ca-cert`).
+3. **Correlation, pacing, and quantiles (`extract.blood`):** Supports `pkg/csv` data loading, `${var}` interpolation in URLs and headers, `std.json.Cursor` JSONPath extraction (`$.a.b[0].c`), `pkg/regex` capture groups (`$1$`), lock-free GCRA RPS pacing via `pkg/ratelimit.AtomicLimiter`, and streaming sub-millisecond KLL latency quantiles (`pkg/sketch`).
+
+## Verified 3-Way Benchmarks (Oximeter vs. Grafana k6 v2.4.0 vs. Apache JMeter 5.6.3)
+
+Measured on Ubuntu 22.04.5 LTS (x86_64, 8 logical CPUs, 31 GiB RAM) with Blood 0.0.19 (Clang 18.1.8), k6 v2.4.0 (Go 1.26.11), and Apache JMeter 5.6.3 (OpenJDK 17.0.21, `-Xms1g -Xmx1g`) against 4-worker local Node.js HTTP/1.1 and HTTPS/TLS 1.3 keep-alive targets. Every reported run finished with 0 errors.
+
+### Plain HTTP/1.1 (`127.0.0.1:18080`)
+- 50 VUs x 1,000 loops (50,000 reqs):
+  - Oximeter (4 workers): 137,332 req/s | 0.37 s wall | 10.6 MB RSS | 0.85 s CPU | p50 0.20 / p95 1.34 / p99 4.15 / max 10 ms
+  - k6 v2.4.0 (50 VUs): 66,420 req/s | 0.85 s wall | 120 MB RSS | 3.42 s CPU | p50 0.31 / p95 2.45 / p99 4.39 / max 19.8 ms
+  - Apache JMeter 5.6.3 (50 threads): 37,369 req/s | 3.44 s wall | 792 MB RSS | 11.78 s CPU | p50 1 / p95 3 / p99 6 / max 45 ms
+- 200 VUs x 1,000 loops (200,000 reqs):
+  - Oximeter (4 workers): 235,248 req/s | 0.89 s wall | 29.6 MB RSS | 2.95 s CPU | p50 0.67 / p95 1.33 / p99 1.82 / max 46 ms
+  - k6 v2.4.0 (200 VUs): 82,641 req/s | 2.56 s wall | 185 MB RSS | 13.84 s CPU | p50 1.19 / p95 6.05 / p99 11.09 / max 33.5 ms
+  - Apache JMeter 5.6.3 (200 threads): 77,310 req/s | 4.73 s wall | 821 MB RSS | 18.34 s CPU | p50 2 / p95 5 / p99 8 / max 151 ms
+
+### HTTPS / TLS 1.3 (`localhost:18443`, custom CA verified)
+- 50 VUs x 1,000 loops (50,000 reqs):
+  - k6 v2.4.0 (50 VUs): 56,160 req/s | 0.99 s wall | 116 MB RSS | 3.98 s CPU
+  - Oximeter (4 workers): 52,627 req/s | 0.96 s wall | 13.5 MB RSS | 3.07 s CPU
+  - Apache JMeter 5.6.3 (50 threads): 23,776 req/s | 4.49 s wall | 831 MB RSS | 16.94 s CPU
+- 200 VUs x 500 loops (100,000 reqs):
+  - k6 v2.4.0 (200 VUs): 75,505 req/s | 1.44 s wall | 183 MB RSS | 7.10 s CPU
+  - Oximeter (4 workers): 57,284 req/s | 1.76 s wall | 23.5 MB RSS | 5.83 s CPU
+  - Apache JMeter 5.6.3 (200 threads): 28,885 req/s | 5.61 s wall | 854 MB RSS | 26.77 s CPU
+
+### Dynamic 5,000 RPS Plan (`bench_dynamic.jmx` over TLS 1.3, 10,000 reqs)
+- Oximeter (4 workers): 5,010 req/s | 2.00 s wall | 7.7 MB RSS | 1.40 s CPU | 10,000 extracted values | 0 errors
+- k6 v2.4.0 (20 VUs, `--rps 5000`): 4,984 req/s | 2.10 s wall | 54.9 MB RSS | 1.72 s CPU | 0 errors
+
+## Frequently Asked Questions
+
+- **Can Oximeter replace Apache JMeter completely today?** No. Blood is early pre-alpha, its `pkg/tls` stack is unaudited, and Oximeter supports a core HTTP/HTTPS subset of `.jmx` without JSR223/Groovy scripts or third-party Java JMeter plugins.
+- **Why did Oximeter beat k6 on plain HTTP but trail k6 on 200 VU HTTPS?** On plain HTTP, Oximeter compiles to native machine code without per-VU JavaScript VMs (235,248 vs 82,641 req/s). On 200 VU TLS 1.3, Go's assembly-accelerated `crypto/tls` in k6 scales across all 8 cores (75,505 vs 57,284 req/s), while Oximeter uses 8x less RAM (23.5 MB vs 183 MB).
+- **What CLI flags does Oximeter accept?** `oximeter <plan.jmx> [--jtl out.jtl] [--threads N] [--loops N] [--workers N] [--rps N] [--ca-cert path.pem]`.

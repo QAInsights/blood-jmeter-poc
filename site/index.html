@@ -5,16 +5,122 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Oximeter: a stupidly fast JMeter .jmx runner written in Blood</title>
   <meta name="description" content="Run standard Apache JMeter .jmx test plans on a native Blood runtime without the JVM. 235k req/s on plain HTTP, 57k req/s on TLS 1.3, under 30 MB peak RSS, and standard .jtl output.">
+  <meta name="keywords" content="Oximeter, Apache JMeter, Blood language, .jmx runner, load testing, performance testing, Grafana k6 benchmark, TLS 1.3, JTL, QAInsights">
+  <meta name="author" content="NaveenKumar Namachivayam (QAInsights)">
+  <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
   <meta name="theme-color" content="#0a0a0a">
   <link rel="canonical" href="https://oximeter.qainsights.com/">
-  <link rel="alternate" type="text/plain" href="./llms.txt">
+  <link rel="manifest" href="./site.webmanifest">
+  <link rel="alternate" type="text/plain" title="LLM summary" href="./llms.txt">
+  <link rel="alternate" type="text/plain" title="Full LLM technical reference" href="./llms-full.txt">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
   <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_US">
   <meta property="og:site_name" content="Oximeter">
   <meta property="og:url" content="https://oximeter.qainsights.com/">
   <meta property="og:title" content="Oximeter: a stupidly fast JMeter .jmx runner written in Blood">
-  <meta property="og:description" content="Keep standard Apache JMeter .jmx plans and .jtl logs. Drop the JVM. Worker-sharded native Blood HTTP/TLS reactors built to measure your system's vitals under load.">
+  <meta property="og:description" content="Keep standard Apache JMeter .jmx plans and .jtl logs. Drop the JVM. 235k req/s plain HTTP, 57k req/s verified TLS 1.3, under 30 MB peak RSS.">
+  <meta property="og:image" content="https://oximeter.qainsights.com/og-card.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Oximeter: JMeter .jmx on Blood Runtime — 235,248 req/s HTTP, 29.6 MB RSS, 57,284 req/s verified TLS 1.3">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@QAInsights">
+  <meta name="twitter:creator" content="@QAInsights">
+  <meta name="twitter:title" content="Oximeter: Run JMeter .jmx on Blood Runtime without the JVM">
+  <meta name="twitter:description" content="235k req/s plain HTTP (2.85x vs k6), 57k req/s verified TLS 1.3, under 30 MB peak RSS. Standard .jmx in, standard .jtl out.">
+  <meta name="twitter:image" content="https://oximeter.qainsights.com/og-card.png">
+  <meta name="twitter:image:alt" content="Oximeter benchmark card showing 235,248 req/s plain HTTP, 29.6 MB RSS, and 57,284 req/s TLS 1.3">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://oximeter.qainsights.com/#website",
+        "url": "https://oximeter.qainsights.com/",
+        "name": "Oximeter",
+        "description": "Native Apache JMeter .jmx load-test runner written in Blood by QAInsights.",
+        "publisher": { "@id": "https://oximeter.qainsights.com/#org" }
+      },
+      {
+        "@type": "Organization",
+        "@id": "https://oximeter.qainsights.com/#org",
+        "name": "QAInsights",
+        "url": "https://qainsights.com/",
+        "sameAs": [
+          "https://github.com/QAInsights",
+          "https://github.com/QAInsights/oximeter"
+        ]
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://oximeter.qainsights.com/#app",
+        "name": "Oximeter",
+        "applicationCategory": "DeveloperApplication",
+        "applicationSubCategory": "Load Testing Tool",
+        "operatingSystem": "Linux, macOS",
+        "softwareVersion": "0.1.0",
+        "license": "https://opensource.org/licenses/MIT",
+        "url": "https://oximeter.qainsights.com/",
+        "codeRepository": "https://github.com/QAInsights/oximeter",
+        "programmingLanguage": "Blood",
+        "description": "An open-source proof-of-concept Apache JMeter .jmx load-test runner compiled natively in Blood using worker-sharded non-blocking HTTP/TLS reactors and standard .jtl CSV output.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "author": {
+          "@type": "Person",
+          "name": "NaveenKumar Namachivayam",
+          "url": "https://qainsights.com/"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://oximeter.qainsights.com/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Can Oximeter replace Apache JMeter completely today?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Blood is early pre-alpha, its pkg/tls stack is unaudited, and Oximeter executes a core HTTP/HTTPS subset of .jmx without JSR223/Groovy scripts or third-party Java JMeter plugins."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Why did Oximeter beat k6 on plain HTTP but trail k6 on 200 VU HTTPS?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "On plain HTTP, Oximeter compiles straight to native machine code without a JavaScript VM per virtual user, hitting 235,248 req/s versus 82,641 req/s for k6 v2.4.0. On 200 VU TLS 1.3, Go's assembly-optimized crypto/tls in k6 reached 75,505 req/s across 8 cores, ahead of Blood's pure-Blood TLS at 57,284 req/s, while Oximeter used 8x less RAM (23.5 MB vs 183 MB)."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which JMeter elements does Oximeter support?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Oximeter parses TestPlan, ThreadGroup, LoopController, HTTPSamplerProxy, HeaderManager, ResponseAssertion, CSVDataSet, JSONPostProcessor, RegexExtractor, and ConstantThroughputTimer from standard .jmx files and emits JMeter-compatible .jtl CSV logs."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How much memory does Oximeter use compared to JMeter and k6?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "At 200 virtual users over HTTPS TLS 1.3, Oximeter peaked at 23.5 MB RSS, compared to 183 MB for k6 v2.4.0 and 854 MB for Apache JMeter 5.6.3 on OpenJDK 17. On the dynamic 5,000 RPS plan, Oximeter peaked at 7.7 MB RSS."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
   <link rel="preload" href="./fonts/anton.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./fonts/openmono-kinky-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./fonts/openmono-brand-700.woff2" as="font" type="font/woff2" crossorigin>
@@ -294,6 +400,35 @@
                 <span id="cli-output-lines" class="start-lines"></span>
                 <span class="bs-copy">copy</span>
               </button>
+            </div>
+          </section>
+
+          <!-- BAND 6: FAQ (AEO / GEO) -->
+          <section id="faq" class="bs-band" aria-label="Frequently asked questions">
+            <div class="bs-rail">
+              <h2>faq</h2>
+              <p>Direct answers on compatibility, TLS trade-offs, memory footprint, and production readiness.</p>
+              <a class="bs-rail-link" href="./llms-full.txt">llms-full.txt <svg class="bs-out" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" aria-hidden="true"><path d="M2.25 9.75 9.5 2.5"/><path d="M4.25 2.25H9.75V7.75"/></svg></a>
+            </div>
+            <div class="bs-body">
+              <div class="faq-list">
+                <details class="faq-item" open>
+                  <summary>Can Oximeter replace Apache JMeter completely today?</summary>
+                  <p>No. Blood is early pre-alpha, its <code>pkg/tls</code> stack is unaudited, and Oximeter executes a core HTTP/HTTPS subset of <code>.jmx</code> without JSR223/Groovy scripts or third-party Java JMeter plugins.</p>
+                </details>
+                <details class="faq-item">
+                  <summary>Why did Oximeter beat k6 on plain HTTP but trail k6 on 200 VU HTTPS?</summary>
+                  <p>On plain HTTP, Oximeter compiles straight to native machine code without a JavaScript VM per virtual user, hitting 235,248 req/s versus 82,641 req/s for k6 v2.4.0. On 200 VU TLS 1.3, Go's assembly-optimized <code>crypto/tls</code> in k6 reached 75,505 req/s across 8 cores, ahead of Blood's pure-Blood TLS at 57,284 req/s, while Oximeter used 8× less RAM (23.5 MB vs 183 MB).</p>
+                </details>
+                <details class="faq-item">
+                  <summary>Which JMeter elements does Oximeter support?</summary>
+                  <p>Oximeter parses <code>TestPlan</code>, <code>ThreadGroup</code>, <code>LoopController</code>, <code>HTTPSamplerProxy</code>, <code>HeaderManager</code>, <code>ResponseAssertion</code>, <code>CSVDataSet</code>, <code>JSONPostProcessor</code>, <code>RegexExtractor</code>, and <code>ConstantThroughputTimer</code> from standard <code>.jmx</code> files and emits JMeter-compatible <code>.jtl</code> CSV logs.</p>
+                </details>
+                <details class="faq-item">
+                  <summary>How much memory does Oximeter use compared to JMeter and k6?</summary>
+                  <p>At 200 virtual users over HTTPS TLS 1.3, Oximeter peaked at 23.5 MB RSS, compared to 183 MB for k6 v2.4.0 and 854 MB for Apache JMeter 5.6.3 on OpenJDK 17. On the dynamic 5,000 RPS plan, Oximeter peaked at 7.7 MB RSS.</p>
+                </details>
+              </div>
             </div>
           </section>
         </main>

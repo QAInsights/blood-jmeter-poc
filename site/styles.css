@@ -1047,6 +1047,56 @@ a.bs-stamp:active {
   accent-color: var(--bs-red);
 }
 
+/* FAQ accordion band (AEO / GEO) */
+.faq-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid #1b1a19;
+}
+
+.faq-item {
+  border-bottom: 1px solid #1b1a19;
+}
+
+.faq-item summary {
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 14px 0;
+  font-size: 13.5px;
+  color: #f2f0ec;
+  cursor: pointer;
+  user-select: none;
+}
+
+.faq-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq-item summary::after {
+  content: "+";
+  color: var(--bs-red);
+  font-weight: 700;
+  flex: none;
+}
+
+.faq-item[open] summary::after {
+  content: "−";
+}
+
+.faq-item summary:hover {
+  color: #fff;
+}
+
+.faq-item p {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.68;
+  color: var(--bs-ink-2);
+}
+
 /* Footer */
 .bs-footer {
   margin-top: clamp(48px, 6vw, 84px);
