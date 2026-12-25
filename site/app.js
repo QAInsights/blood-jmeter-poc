@@ -345,6 +345,7 @@ const QAINSIGHTS_PROJECTS = [
   { name: "Performance Testing Tools", host: "perf.jmeter.ai", url: "https://perf.jmeter.ai/" },
   { name: "JMeter.AI Docs", host: "docs.jmeter.ai", url: "https://docs.jmeter.ai/" },
   { name: "p95 Bench", host: "p95.qainsights.com", url: "https://p95.qainsights.com/" },
+  { name: "I Am Speed", host: "iamspeed.dev", url: "https://iamspeed.dev/" },
   { name: "Guess the Speed", host: "guessthespeed.com", url: "https://guessthespeed.com/" },
   { name: "Awesome AI Tools", host: "ai.dosa.dev", url: "https://ai.dosa.dev/" },
   { name: "Achu", host: "achu.app", url: "https://achu.app/" },
