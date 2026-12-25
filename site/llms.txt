@@ -1,0 +1,42 @@
+# Oximeter
+
+> A native Apache JMeter `.jmx` load-test runner written in Blood to measure your system's vitals under load.
+
+- Site: https://oximeter.qainsights.com/
+- Repository: https://github.com/QAInsights/oximeter
+- Article: https://qainsights.com/jmeter-blood-runtime-benchmark/
+- Runtime Language: Blood (https://blood-lang.org/)
+
+## Summary
+
+Oximeter reads standard Apache JMeter `.jmx` test plans, executes HTTP/1.1 and HTTPS (TLS 1.3) workloads on worker-sharded non-blocking Blood reactors (`std.tasks.PoolTasks` + `http.ClientReactorCore`), computes streaming KLL latency quantiles (`pkg/sketch`), and writes standard JMeter-compatible `.jtl` CSV logs with zero JVM overhead.
+
+## Supported JMeter Elements
+
+- `TestPlan`
+- `ThreadGroup` (`num_threads`, `LoopController.loops`, `ramp_time`)
+- `HTTPSamplerProxy` (HTTP/1.1 keep-alive, HTTP & HTTPS/TLS 1.3 with custom `--ca-cert`)
+- `HeaderManager` (static headers and `${variable}` interpolation)
+- `ResponseAssertion` (substring match on response body)
+- `CSVDataSet` (`pkg/csv`)
+- `JSONPostProcessor` (`std.json.Cursor`)
+- `RegexExtractor` (`pkg/regex`)
+- `ConstantThroughputTimer` (`pkg/ratelimit.AtomicLimiter`)
+
+## Benchmarks (8-core Ubuntu 22.04, 0 errors across all runs)
+
+### Plain HTTP/1.1
+- 50 VUs x 1,000 loops (50k): Oximeter 137,332 req/s (10.6 MB RSS) vs k6 v2.4.0 66,420 req/s (120 MB RSS) vs JMeter 5.6.3 37,369 req/s (792 MB RSS)
+- 200 VUs x 1,000 loops (200k): Oximeter 235,248 req/s (29.6 MB RSS) vs k6 v2.4.0 82,641 req/s (185 MB RSS) vs JMeter 5.6.3 77,310 req/s (821 MB RSS)
+
+### HTTPS / TLS 1.3 (CA verified)
+- 50 VUs x 1,000 loops (50k): k6 v2.4.0 56,160 req/s (116 MB RSS) vs Oximeter 52,627 req/s (13.5 MB RSS) vs JMeter 5.6.3 23,776 req/s (831 MB RSS)
+- 200 VUs x 500 loops (100k): k6 v2.4.0 75,505 req/s (183 MB RSS) vs Oximeter 57,284 req/s (23.5 MB RSS) vs JMeter 5.6.3 28,885 req/s (854 MB RSS)
+
+### Dynamic 5,000 RPS Plan (CSV + JSON + Regex over TLS 1.3, 10k reqs)
+- Oximeter: 5,010 req/s, 2.00 s wall time, 7.7 MB peak RSS
+- k6 v2.4.0: 4,984 req/s, 2.10 s wall time, 54.9 MB peak RSS
+
+## Caveats
+
+Blood is early pre-alpha and its `pkg/tls` package is unaudited. Oximeter supports a core HTTP subset of `.jmx` and does not execute JSR223/Groovy scripts or third-party Java JMeter plugins.

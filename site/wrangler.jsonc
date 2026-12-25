@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/wrangler@latest/config-schema.json",
+  "name": "oximeter-site",
+  "compatibility_date": "2026-12-22",
+  "assets": {
+    "directory": "."
+  },
+  "routes": [
+    {
+      "pattern": "oximeter.qainsights.com",
+      "custom_domain": true
+    }
+  ]
+}

@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Oximeter: a stupidly fast JMeter .jmx runner written in Blood</title>
+  <meta name="description" content="Run standard Apache JMeter .jmx test plans on a native Blood runtime without the JVM. 235k req/s on plain HTTP, 57k req/s on TLS 1.3, under 30 MB peak RSS, and standard .jtl output.">
+  <meta name="theme-color" content="#0a0a0a">
+  <link rel="canonical" href="https://oximeter.qainsights.com/">
+  <link rel="alternate" type="text/plain" href="./llms.txt">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Oximeter">
+  <meta property="og:url" content="https://oximeter.qainsights.com/">
+  <meta property="og:title" content="Oximeter: a stupidly fast JMeter .jmx runner written in Blood">
+  <meta property="og:description" content="Keep standard Apache JMeter .jmx plans and .jtl logs. Drop the JVM. Worker-sharded native Blood HTTP/TLS reactors built to measure your system's vitals under load.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="./fonts/anton.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./fonts/openmono-kinky-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./fonts/openmono-brand-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./fonts/openmono-cond-500.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="blood-root">
+    <!-- Printed ink & rubber-stamp turbulence filters matching blood-lang.org -->
+    <svg width="0" height="0" class="bs-ink-defs" aria-hidden="true">
+      <filter id="bs-ink" x="-6%" y="-6%" width="112%" height="112%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.025 0.0325" numOctaves="2" seed="3" result="n"/>
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="1.9" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+      <filter id="bs-stamp-ink" x="-12%" y="-25%" width="124%" height="150%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.055 0.085" numOctaves="2" seed="7" result="n"/>
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+      <filter id="bs-stamp-ink-2" x="-12%" y="-25%" width="124%" height="150%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.055 0.085" numOctaves="2" seed="19" result="n"/>
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+      <filter id="bs-stamp-ink-3" x="-12%" y="-25%" width="124%" height="150%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.055 0.085" numOctaves="2" seed="31" result="n"/>
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+      <filter id="bs-stamp-ink-4" x="-12%" y="-25%" width="124%" height="150%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.055 0.085" numOctaves="2" seed="43" result="n"/>
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+    </svg>
+    <div class="bs-ink-grain" aria-hidden="true"></div>
+    <div class="bs-ink-grain bs-ink-paper" aria-hidden="true"></div>
+
+    <div class="blood-sheet">
+      <div class="bs-page">
+        <nav class="bs-topnav" aria-label="Primary">
+          <span>oximeter.qainsights.com</span>
+          <div class="bs-topnav-links">
+            <a href="#bench">benchmarks</a>
+            <a href="#jmx">.jmx &rarr; .jtl</a>
+            <a href="#arch">reactors</a>
+            <a href="#elements">elements</a>
+            <a href="#cli">cli</a>
+            <a class="bs-nav-accent" href="https://github.com/QAInsights/oximeter">github</a>
+          </div>
+        </nav>
+
+        <!-- HERO -->
+        <header id="top" class="bs-hero">
+          <div class="bs-masthead">
+            <svg class="bs-drop-mark" viewBox="354 297.48 316 450.54" fill="currentColor" aria-hidden="true">
+              <path d="M 494.75 307.36 A 20 20 0 0 1 529.25 307.36 L 648.24 510 A 158 158 0 1 1 375.76 510 Z"/>
+              <path d="M402 585 h52 l24 -64 l34 114 l28 -80 l20 30 h58" fill="none" stroke="#0a0a0a" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <p class="bs-wordmark-text" aria-hidden="true">OXIMETER</p>
+          </div>
+          <h1 class="bs-sr-only">Oximeter: a stupidly fast Apache JMeter .jmx load-test runner written in Blood</h1>
+
+          <div class="bs-hero-sub">
+            <p class="bs-hero-lead">
+              a <a class="bs-stamp" href="#bench">stupidly fast</a> Apache JMeter runner written in <a href="https://blood-lang.org/" style="text-decoration:underline;text-decoration-color:#555;text-underline-offset:.28em">Blood</a>.<br>
+              keep <a class="bs-stamp" href="#jmx">standard .jmx</a> plans and <code>.jtl</code> logs, drop the JVM.<br>
+              sharded <a class="bs-stamp" href="#arch">worker reactors</a>, <a class="bs-stamp" href="#elements">csv &amp; extractors</a>, and <a class="bs-stamp" href="#cli">5k+ rps pacing</a> under 30 MB RAM.
+            </p>
+            <p class="hero-warning">
+              <strong>early pre-alpha POC.</strong> Blood's <code>pkg/tls</code> is unaudited and Oximeter executes a core HTTP subset of <code>.jmx</code> (no JSR223/Groovy or Java plugins).
+            </p>
+
+            <div class="bs-install-inline">
+              <div class="bs-tabs" role="tablist" aria-label="Start with an agent or a terminal">
+                <button type="button" role="tab" aria-selected="true" data-install-tab="agent">agent</button>
+                <button type="button" role="tab" aria-selected="false" data-install-tab="terminal">terminal</button>
+              </div>
+              <button id="install-cmd" type="button" class="start-command" aria-label="Copy setup command">
+                <span id="install-lines" class="start-lines"></span>
+                <span class="bs-copy">copy</span>
+              </button>
+              <div class="start-links">
+                <a class="start-github" href="https://github.com/QAInsights/oximeter">GitHub <svg class="bs-out" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" aria-hidden="true"><path d="M2.25 9.75 9.5 2.5"/><path d="M4.25 2.25H9.75V7.75"/></svg></a>
+                <a class="start-github" href="https://qainsights.com/jmeter-blood-runtime-benchmark/">Benchmark Article <svg class="bs-out" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" aria-hidden="true"><path d="M2.25 9.75 9.5 2.5"/><path d="M4.25 2.25H9.75V7.75"/></svg></a>
+                <a class="start-github" href="https://blood-lang.org/">Blood Language <svg class="bs-out" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" aria-hidden="true"><path d="M2.25 9.75 9.5 2.5"/><path d="M4.25 2.25H9.75V7.75"/></svg></a>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <main>
+          <!-- BAND 1: BENCHMARKS -->
+          <section id="bench" class="bs-band bs-band-first" aria-label="Benchmarks">
+            <div class="bs-rail">
+              <h2>really fast</h2>
+              <p>
+                <span id="bench-stamp" class="bs-stamp speed-stamp">2.85×</span>
+                <span id="bench-headline">faster than k6 at 200 VUs on plain HTTP/1.1 — and 3.04× faster than Apache JMeter 5.6.3.</span>
+              </p>
+              <p>Measured on an 8-core Ubuntu 22.04 VM against a 4-worker Node.js keep-alive target. Every reported run finished with 0 errors.</p>
+              <a class="bs-rail-link" href="https://github.com/QAInsights/oximeter/blob/main/results/BENCHMARK_RESULTS.md">full results <svg class="bs-out" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" aria-hidden="true"><path d="M2.25 9.75 9.5 2.5"/><path d="M4.25 2.25H9.75V7.75"/></svg></a>
+            </div>
+            <div class="bs-body">
+              <div class="bs-charts-head">
+                <div class="bs-tabs" role="tablist" aria-label="Benchmark suites">
+                  <button type="button" role="tab" aria-selected="true" data-bench-tab="http">HTTP</button>
+                  <button type="button" role="tab" aria-selected="false" data-bench-tab="tls">TLS 1.3</button>
+                  <button type="button" role="tab" aria-selected="false" data-bench-tab="ram">Peak RSS</button>
+                  <button type="button" role="tab" aria-selected="false" data-bench-tab="dynamic">Dynamic 5k</button>
+                </div>
+                <span id="bench-rival-tag" class="bs-rival-tag"></span>
+              </div>
+
+              <div class="bs-col-head">
+                <span id="bench-col-workload">scenario</span>
+                <span class="bs-ch-bar"><span class="bs-ch-blood">oximeter</span><span>rival (100%)</span></span>
+                <span class="bs-ch-right">difference</span>
+                <span id="bench-col-blood" class="bs-ch-right">oximeter</span>
+                <span id="bench-col-rival" class="bs-ch-right">rival</span>
+              </div>
+              <div id="bench-rows"></div>
+              <p id="bench-note" class="bs-bench-note"></p>
+            </div>
+          </section>
+
+          <!-- BAND 2: JMX -> RUN -> JTL -->
+          <section id="jmx" class="bs-band" aria-label="Standard JMX and JTL compatibility">
+            <div class="bs-rail">
+              <h2>standard .jmx</h2>
+              <p>Keep designing test plans in Apache JMeter GUI or Feather Wand. Oximeter parses real <code>.jmx</code> XML via Blood's streaming <code>pkg/xml</code> scanner and writes standard <code>.jtl</code> CSV logs.</p>
+              <a class="bs-rail-link" href="https://github.com/QAInsights/oximeter/blob/main/jmx.blood">read jmx.blood <svg class="bs-out" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" aria-hidden="true"><path d="M2.25 9.75 9.5 2.5"/><path d="M4.25 2.25H9.75V7.75"/></svg></a>
+            </div>
+            <div class="bs-body">
+              <p class="try">Same test plan, same CSV output, zero JVM warmup. <span class="try-act">switch tabs to inspect the pipeline</span></p>
+              <div class="bs-tabs" role="tablist" aria-label="Pipeline views" style="margin-bottom:14px">
+                <button type="button" role="tab" aria-selected="true" data-jmx-tab="jmx">1. input .jmx</button>
+                <button type="button" role="tab" aria-selected="false" data-jmx-tab="run">2. oximeter run</button>
+                <button type="button" role="tab" aria-selected="false" data-jmx-tab="jtl">3. output .jtl</button>
+              </div>
+              <div class="bs-panel">
+                <div class="bs-panel-head">
+                  <span id="jmx-file">bench_dynamic.jmx</span>
+                  <span id="jmx-meta">standard Apache JMeter 5.6.3 XML</span>
+                </div>
+                <pre class="bs-code"><code id="jmx-code"></code></pre>
+              </div>
+            </div>
+          </section>
+
+          <!-- BAND 3: WORKER REACTORS -->
+          <section id="arch" class="bs-band" aria-label="Worker-sharded reactor architecture">
+            <div class="bs-rail">
+              <h2>worker reactors</h2>
+              <p>Classic JMeter maps one OS thread to every virtual user. Oximeter shards VUs across a small <code>std.tasks.PoolTasks</code> worker pool where each core drives a non-blocking <code>http.ClientReactorCore</code> with keep-alive reuse.</p>
+              <a class="bs-rail-link" href="https://github.com/QAInsights/oximeter/blob/main/runner.blood">read runner.blood <svg class="bs-out" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" aria-hidden="true"><path d="M2.25 9.75 9.5 2.5"/><path d="M4.25 2.25H9.75V7.75"/></svg></a>
+            </div>
+            <div class="bs-body">
+              <div class="bs-charts-head">
+                <div class="bs-tabs" role="tablist" aria-label="Virtual user concurrency">
+                  <button type="button" role="tab" aria-selected="false" data-arch-vus="50">50 VUs</button>
+                  <button type="button" role="tab" aria-selected="true" data-arch-vus="200">200 VUs</button>
+                </div>
+                <span class="bs-rival-tag">thread-per-core non-blocking I/O vs 1 OS thread / VU</span>
+              </div>
+
+              <div class="arch-grid">
+                <div class="arch-card is-oximeter">
+                  <div class="arch-card-top">
+                    <h3>Oximeter (Blood)</h3>
+                    <span class="arch-badge">4 workers · 0 GC</span>
+                  </div>
+                  <div id="arch-lanes" class="worker-lanes"></div>
+                  <div class="arch-stats">
+                    <div class="arch-stat"><strong id="arch-ox-rps">235,248/s</strong><span>HTTP throughput</span></div>
+                    <div class="arch-stat"><strong id="arch-ox-rss">29.6 MB</strong><span>peak RSS</span></div>
+                    <div class="arch-stat"><strong id="arch-ox-reuse">199,800</strong><span>conn reuses</span></div>
+                  </div>
+                </div>
+
+                <div class="arch-card">
+                  <div class="arch-card-top">
+                    <h3>JMeter 5.6.3 (JVM)</h3>
+                    <span class="arch-badge">OpenJDK 17 · G1GC</span>
+                  </div>
+                  <div id="arch-jvm-dots" class="jvm-threads"></div>
+                  <div class="arch-stats">
+                    <div class="arch-stat"><strong id="arch-jm-rps">77,310/s</strong><span>HTTP throughput</span></div>
+                    <div class="arch-stat"><strong id="arch-jm-rss">821 MB</strong><span>peak RSS</span></div>
+                    <div class="arch-stat"><strong id="arch-jm-threads">200 OS threads</strong><span>blocking I/O</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- BAND 4: SUPPORTED ELEMENTS -->
+          <section id="elements" class="bs-band" aria-label="Supported JMeter elements">
+            <div class="bs-rail">
+              <h2>supported elements</h2>
+              <p>Built exclusively on Blood's standard library and built-in packages — zero third-party dependencies.</p>
+              <a class="bs-rail-link" href="https://github.com/QAInsights/oximeter/blob/main/extract.blood">read extract.blood <svg class="bs-out" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" aria-hidden="true"><path d="M2.25 9.75 9.5 2.5"/><path d="M4.25 2.25H9.75V7.75"/></svg></a>
+            </div>
+            <div class="bs-body">
+              <table class="elem-table">
+                <thead>
+                  <tr>
+                    <th>JMeter element</th>
+                    <th>Blood package</th>
+                    <th>Behavior</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td><code>TestPlan</code> / <code>ThreadGroup</code></td><td class="elem-pkg"><code>pkg/xml</code>, <code>std.tasks</code></td><td><code>num_threads</code>, <code>LoopController.loops</code>, <code>ramp_time</code> sharded across workers</td></tr>
+                  <tr><td><code>HTTPSamplerProxy</code></td><td class="elem-pkg"><code>pkg/http</code>, <code>pkg/tls</code></td><td>HTTP/1.1 keep-alive, HTTP &amp; HTTPS/TLS 1.3 with custom CA via <code>--ca-cert</code></td></tr>
+                  <tr><td><code>HeaderManager</code></td><td class="elem-pkg"><code>extract.blood</code></td><td>Static headers and live <code>${var}</code> interpolation in URLs and headers</td></tr>
+                  <tr><td><code>ResponseAssertion</code></td><td class="elem-pkg"><code>runner.blood</code></td><td>Substring body validation recorded directly into `.jtl` success/failure columns</td></tr>
+                  <tr><td><code>CSVDataSet</code></td><td class="elem-pkg"><code>pkg/csv</code></td><td>Loads CSV headers/rows into per-VU variables for parameterized workloads</td></tr>
+                  <tr><td><code>JSONPostProcessor</code></td><td class="elem-pkg"><code>std.json.Cursor</code></td><td>Extracts <code>$.a.b[0].c</code> JSON paths for chained API correlation</td></tr>
+                  <tr><td><code>RegexExtractor</code></td><td class="elem-pkg"><code>pkg/regex</code></td><td>Extracts <code>$1$</code> capture groups from response bodies</td></tr>
+                  <tr><td><code>ConstantThroughputTimer</code></td><td class="elem-pkg"><code>pkg/ratelimit</code></td><td>Lock-free GCRA <code>AtomicLimiter</code> for accurate RPS ceilings</td></tr>
+                  <tr><td>Latency quantiles</td><td class="elem-pkg"><code>pkg/sketch</code></td><td>Streaming <code>Kll</code> p50 / p90 / p95 / p99 sub-millisecond stats</td></tr>
+                </tbody>
+              </table>
+              <div class="elem-caveat">
+                <strong>Not supported:</strong> JSR223/Groovy scripts, BeanShell, arbitrary Java code, and third-party Java JMeter plugins. Oximeter targets portable, declarative HTTP/HTTPS <code>.jmx</code> workloads.
+              </div>
+            </div>
+          </section>
+
+          <!-- BAND 5: CLI BUILDER -->
+          <section id="cli" class="bs-band" aria-label="CLI command builder">
+            <div class="bs-rail">
+              <h2>cli &amp; flags</h2>
+              <p>Override threads, loops, worker cores, RPS ceilings, or a custom CA bundle directly from the command line.</p>
+              <a class="bs-rail-link" href="https://github.com/QAInsights/oximeter/blob/main/main.blood">read main.blood <svg class="bs-out" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" aria-hidden="true"><path d="M2.25 9.75 9.5 2.5"/><path d="M4.25 2.25H9.75V7.75"/></svg></a>
+            </div>
+            <div class="bs-body">
+              <p class="try">Compose a run command for the included benchmark plans. <span class="try-act">toggle flags, then click to copy</span></p>
+              <div class="cli-controls">
+                <label>plan
+                  <select id="cli-plan">
+                    <option value="bench.jmx">bench.jmx (HTTP 50 VU)</option>
+                    <option value="bench_200vu.jmx">bench_200vu.jmx (HTTP 200 VU)</option>
+                    <option value="bench_https.jmx">bench_https.jmx (TLS 1.3 50 VU)</option>
+                    <option value="bench_https_200vu.jmx">bench_https_200vu.jmx (TLS 1.3 200 VU)</option>
+                    <option value="bench_dynamic.jmx" selected>bench_dynamic.jmx (Dynamic TLS 1.3)</option>
+                  </select>
+                </label>
+                <label>workers
+                  <input id="cli-workers" type="number" min="1" max="16" value="4" style="width:60px">
+                </label>
+                <label><input id="cli-jtl" type="checkbox" checked> write .jtl</label>
+                <label><input id="cli-rps" type="checkbox"> override --rps 5000</label>
+              </div>
+              <button id="cli-output" type="button" class="start-command" aria-label="Copy generated oximeter command">
+                <span id="cli-output-lines" class="start-lines"></span>
+                <span class="bs-copy">copy</span>
+              </button>
+            </div>
+          </section>
+        </main>
+
+        <footer class="bs-footer">
+          <div class="bs-footer-brand">
+            <svg width="14" height="20" viewBox="354 297.48 316 450.54" fill="#dc1f3a" aria-hidden="true">
+              <path d="M 494.75 307.36 A 20 20 0 0 1 529.25 307.36 L 648.24 510 A 158 158 0 1 1 375.76 510 Z"/>
+            </svg>
+            <span>OXIMETER</span>
+          </div>
+          <div class="bs-footer-links">
+            <a href="https://qainsights.com/">QAInsights</a>
+            <a href="https://qainsights.com/jmeter-blood-runtime-benchmark/">Article</a>
+            <a href="https://github.com/QAInsights/oximeter">GitHub</a>
+            <a href="https://blood-lang.org/">Built with Blood</a>
+            <a href="./llms.txt">llms.txt</a>
+          </div>
+        </footer>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

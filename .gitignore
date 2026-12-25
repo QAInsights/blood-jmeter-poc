@@ -13,3 +13,5 @@ certs/
 jmeter.log
 *.jtl
 !results/sample_*.jtl
+
+site/.wrangler/
